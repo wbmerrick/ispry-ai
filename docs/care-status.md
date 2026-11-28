@@ -11,7 +11,7 @@ There is no Twilio client in this repo, so the physician alert is email only. Th
 | A member visit is filed, a member request is filed, or Stripe records a visit or linked membership payment | We received your request |
 | The physician marks the iSpry task completed in Akute | Your physician has reviewed your request |
 | Akute reports a prescription status of sent, verified, or filled | A prescription was sent to your pharmacy |
-| The physician completes an intake or a paid one-time visit | Your visit summary is ready in the patient portal and My care |
+| The physician marks an intake or a paid one-time visit completed in Akute | Your visit summary is ready in the patient portal and My care |
 
 The summary email is the visit-completed notice. It links to the Akute patient portal and to My care. Setup for sharing the note, check-in reminders, one-time visit questions, and receipts is in [`care-followup.md`](care-followup.md).
 

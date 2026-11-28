@@ -35,7 +35,7 @@ A failed send clears the claim so the next day's run can try yesterday's date on
 
 ## Visit summary notice
 
-When an intake or a paid one-time visit is marked completed in Akute (the existing task webhook), the patient also gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). The note text is not in the email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only.
+When the physician marks an intake or a paid one-time visit **completed** in Akute (the task-update webhook), the patient gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). Submitting the intake does not send that email. Filing the intake sends only "we received your request." The note text is not in either email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only, and only after the task is completed.
 
 ### Sharing the note in the portal
 
@@ -87,7 +87,7 @@ The Vercel firewall rate limit of 60 requests per minute per IP on `/api/*` does
 
 ## Migration
 
-Run `supabase/migrations/20261128210000_ispry_care_followup.sql` once in the Supabase SQL editor for project `jodcpflzbmhnnivtwghw`, after the review-queue migration.
+Run `supabase/migrations/20261128220000_ispry_care_followup.sql` once in the Supabase SQL editor for project `jodcpflzbmhnnivtwghw`, after the review-queue migration and after `20261128210000_ispry_visit_authorization.sql` if that file is applied too. The two files change different checks. This one recreates the review-queue source check and the status-notice checks with every value they already allow, plus `visit_question` and `summary`. It does not change the visit-authorization checks on `ispry_requests`.
 
 1. Open the [SQL editor](https://supabase.com/dashboard/project/jodcpflzbmhnnivtwghw/sql/new).
 2. Paste the migration file and run it.

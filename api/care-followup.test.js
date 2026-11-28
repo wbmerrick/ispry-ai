@@ -6,7 +6,7 @@ import handler from "./member.js";
 import { GET as refillCron } from "./refill-reminder.js";
 import { handleOptOut } from "./refill-opt-out.js";
 import { handleReceipt } from "./receipt.js";
-import { applyAkuteEvent } from "./_lib/care-flow.js";
+import { applyAkuteEvent, noteIntakeFiled } from "./_lib/care-flow.js";
 import {
   medicationSupply,
   planAkuteEvent,
@@ -271,6 +271,55 @@ test("the refill cron uses the bearer secret and a daily schedule", async () => 
   const cron = vercel.crons.find((item) => item.path === "/api/refill-reminder");
   assert.equal(cron.schedule, "0 14 * * *");
   assert.equal(vercel.functions["api/refill-reminder.js"].maxDuration, 15);
+});
+
+test("filing an intake sends the received email and not the visit summary", async () => {
+  const prev = {
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    NOTIFY_FROM: process.env.NOTIFY_FROM,
+  };
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test";
+  process.env.RESEND_API_KEY = "re_test_key";
+  process.env.NOTIFY_FROM = "iSpry <notify@ispry.ai>";
+  const real = globalThis.fetch;
+  const mailed = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = init.method || "GET";
+    if (u.includes("api.resend.com")) {
+      mailed.push(JSON.parse(init.body));
+      return jsonResponse({ id: "em_1" });
+    }
+    if (u.includes("ispry_status_notices")) return new Response("", { status: 201 });
+    if (u.includes("ispry_review_queue") && method === "POST") {
+      return jsonResponse([{
+        id: "11111111-1111-4111-8111-111111111111",
+        status: "queued",
+        source: "intake",
+        patient_email: "patient@example.com",
+      }], 201);
+    }
+    return jsonResponse([]);
+  };
+  try {
+    const out = await noteIntakeFiled({
+      email: "patient@example.com",
+      patientId: "pat_1",
+      taskId: "task_abc123",
+    });
+    assert.equal(out.queued, true);
+    assert.equal(out.mailed, true);
+    assert.equal(mailed.length, 1);
+    assert.match(mailed[0].subject, /we received your request/);
+    assert.equal(`${mailed[0].subject}\n${mailed[0].text}`.includes("visit summary"), false);
+  } finally {
+    globalThis.fetch = real;
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 test("a visit summary email is sent when the visit task is completed, without the note", async () => {
@@ -614,15 +663,24 @@ test("a receipt is only for the signed-in patient's own charge", async () => {
 
 test("follow-up tables are locked down and My care exposes the new actions", async () => {
   const sql = await readFile(
-    path.join(import.meta.dirname, "..", "supabase/migrations/20261128210000_ispry_care_followup.sql"),
+    path.join(import.meta.dirname, "..", "supabase/migrations/20261128220000_ispry_care_followup.sql"),
     "utf8",
   );
   for (const table of ["ispry_task_meta", "ispry_care_prefs", "ispry_refill_due"]) {
     assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security`));
     assert.match(sql, new RegExp(`revoke all on table public\\.${table} from public, anon, authenticated`));
   }
-  assert.match(sql, /visit_question/);
-  assert.match(sql, /summary/);
+  assert.match(sql, /drop constraint if exists ispry_review_queue_source_check/);
+  assert.match(sql, /drop constraint if exists ispry_status_notices_key_check/);
+  assert.match(sql, /drop constraint if exists ispry_status_notices_kind_check/);
+  for (const source of ["intake", "member_request", "stripe_visit", "stripe_membership", "visit_question"]) {
+    assert.match(sql, new RegExp(`'${source}'::text`));
+  }
+  for (const kind of ["received", "reviewed", "rx_sent", "summary"]) {
+    assert.match(sql, new RegExp(`'${kind}'::text`));
+  }
+  assert.doesNotMatch(sql, /ispry_requests_decision_check/);
+  assert.doesNotMatch(sql, /ispry_requests_capture_status_check/);
   assert.doesNotMatch(sql, /create policy/i);
   assert.doesNotMatch(sql, /drug_name|medication_name|symptom|diagnosis/i);
   const html = await readFile(path.join(import.meta.dirname, "..", "public/member.html"), "utf8");

@@ -179,6 +179,8 @@ export async function notePayment({ email, patientId, kind, createIfMissing, ext
 async function finishReviewed(row, opts) {
   const sent = await mailMilestone(row, "reviewed", row.id, opts);
   if (sent.retry) return { ok: false, retry: true };
+  // Summary mail is only for a physician-completed visit task. Intake filing
+  // sends the "received" email and does not call this function.
   let summary = null;
   if (sendsVisitSummary(row.source)) {
     summary = await mailMilestone(row, "summary", row.id, opts);

@@ -3,6 +3,12 @@
 -- service role, which bypasses RLS. The browser cannot read or write these
 -- tables. Rows store an email, a date, and opaque ids. Clinical text is not
 -- stored. Safe to re-run.
+--
+-- Runs after 20261128210000_ispry_visit_authorization.sql. That file changes
+-- ispry_requests (decision and capture status) and does not change the
+-- checks below. These checks are dropped and recreated with every value they
+-- already allow, plus visit_question and summary, so a second run does not
+-- remove a value. This file does not alter ispry_requests.
 
 alter table public.ispry_review_queue drop constraint if exists ispry_review_queue_source_check;
 alter table public.ispry_review_queue add constraint ispry_review_queue_source_check check (
