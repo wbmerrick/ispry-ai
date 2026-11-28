@@ -103,6 +103,7 @@ export function itemsFromStripe({ customers, invoices, charges, email }) {
   for (const charge of charges || []) {
     if (!allowed.has(customerIdOf(charge?.customer))) continue;
     if (charge?.paid !== true && charge?.status !== "succeeded") continue;
+    if (charge?.captured === false) continue;
     if (charge?.refunded === true) continue;
     if (charge?.invoice) continue;
     if (!CHARGE_ID.test(String(charge?.id || ""))) continue;

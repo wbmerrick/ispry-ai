@@ -6,7 +6,7 @@ Four patient features. Email through Resend stays PHI-free: a fixed sentence plu
 
 Members already send a refill, follow-up, or question from My care. A patient who paid for a one-time visit and does not have an active membership can send **one kind of message**: a question about that visit.
 
-The window is `VISIT_FOLLOWUP_DAYS` (default 7, whole days from 1 to 90). It starts at the payment time on `ispry_requests` (`plan = visit`). If that visit was later marked reviewed in the review queue, the window is that many days after the later of the payment and the review, so a slow review does not use up the follow-up time. A visit that was refunded in full (`refund_status = succeeded`) or marked ineligible does not open a window. Only the latest qualifying visit counts.
+The window is `VISIT_FOLLOWUP_DAYS` (default 7, whole days from 1 to 90). It starts when the $49 visit is captured (`ispry_requests.capture_status` is `captured`, or unset on an older charge that was collected at checkout). An authorization that is still open, canceled, or expired does not open the window. If that visit was later marked reviewed in the review queue, the window is that many days after the later of the payment and the review, so a slow review does not use up the follow-up time. A visit that was refunded in full (`refund_status = succeeded`) or marked ineligible does not open a window. Only the latest qualifying visit counts.
 
 `POST /api/member` with `kind: "question"` creates an Akute task when the window is open. Refill and follow-up still require an active or trialing membership. The route is signed-in only (confirmed Supabase email). The same rate limit as other member requests applies: 5 posts per 10 minutes per IP. Turnstile runs when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set; if either is unset, the check is skipped, same as the rest of the site. The question text is written only on the Akute task. The physician email says a visit question is waiting and does not include the question.
 
@@ -56,7 +56,7 @@ Do not point a Notes webhook at `https://ispry.ai/api/akute-webhook`.
 
 ## HSA/FSA receipts
 
-My care lists paid Stripe invoices and one-time charges for the signed-in email and downloads a printable HTML receipt. The browser sends the session token; a plain link would not. Use the browser print dialog to save a PDF.
+My care lists captured Stripe invoices and one-time charges for the signed-in email and downloads a printable HTML receipt. An uncaptured card authorization is not a receipt. The browser sends the session token; a plain link would not. Use the browser print dialog to save a PDF.
 
 Each receipt includes the practice name **iSpry**, the amount, the date (America/Chicago), the service line **Telehealth medical visit**, and the charge type (one-time visit or membership). The tax ID and NPI are included only when `PRACTICE_TAX_ID` and `PRACTICE_NPI` are set and match an ID shape (EIN `12-3456789` or 9 digits, NPI 10 digits). They are not hardcoded. A value that does not match that shape is omitted. Stripe's own description, line text, and metadata are not copied, so a drug name placed on a Stripe object cannot land on the receipt. The page says eligibility for an HSA or FSA depends on the patient's plan.
 

@@ -105,6 +105,20 @@ test("a refunded visit does not open a follow-up question", async () => {
     const window = await loadVisitQuestion("patient@example.com", { now: Date.now() });
     assert.equal(window.open, false);
     assert.equal(window.reason, "refunded");
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("ispry_requests")) {
+        return jsonResponse([{
+          created_at: new Date().toISOString(),
+          decision: null,
+          refund_status: null,
+          capture_status: "authorized",
+        }]);
+      }
+      return jsonResponse([]);
+    };
+    const held = await loadVisitQuestion("patient@example.com", { now: Date.now() });
+    assert.equal(held.open, false);
+    assert.equal(held.reason, "no_visit");
   } finally {
     globalThis.fetch = real;
     if (prev === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -666,10 +680,20 @@ test("a receipt is only for the signed-in patient's own charge", async () => {
         customer: "cus_other1234",
         description: "Jane Doe",
       },
+      {
+        id: "ch_hold12345",
+        paid: true,
+        captured: false,
+        amount: 4900,
+        created,
+        customer: "cus_mine12345",
+        description: "authorization hold",
+      },
     ],
   });
   assert.equal(items.length, 2);
   assert.equal(items.some((item) => item.id === "ch_other1234"), false);
+  assert.equal(items.some((item) => item.id === "ch_hold12345"), false);
   const blob = JSON.stringify(items);
   for (const word of POISON) assert.equal(blob.includes(word), false, word);
   assert.equal(items.find((item) => item.id === "ch_12345678").description, "Telehealth medical visit");

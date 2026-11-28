@@ -89,16 +89,20 @@ function visitRow(raw) {
   if (!raw || typeof raw !== "object") return null;
   const paid = Date.parse(raw.created_at || "");
   if (!Number.isFinite(paid)) return null;
+  const capture = raw.capture_status;
   return {
     paidAt: new Date(paid).toISOString(),
     refunded: raw.refund_status === "succeeded",
     ineligible: raw.decision === "ineligible",
+    // A manual-capture hold is not a collected visit. A missing status is a
+    // legacy charge that was collected at checkout.
+    unpaid: capture === "authorized" || capture === "canceled" || capture === "expired",
   };
 }
 
 async function listPaidVisits(email, opts) {
   const res = await rest(
-    `ispry_requests?email=eq.${encodeURIComponent(email)}&plan=eq.visit&select=created_at,decision,refund_status&order=created_at.desc&limit=8`,
+    `ispry_requests?email=eq.${encodeURIComponent(email)}&plan=eq.visit&select=created_at,decision,refund_status,capture_status&order=created_at.desc&limit=8`,
     opts,
   );
   if (!res.ok) {
@@ -124,7 +128,7 @@ export async function loadVisitQuestion(email, opts = {}) {
   } catch {
     return { ...closed, reason: "unavailable" };
   }
-  const qualifying = visits.find((v) => !v.refunded && !v.ineligible);
+  const qualifying = visits.find((v) => !v.refunded && !v.ineligible && !v.unpaid);
   if (!qualifying) {
     if (visits[0]?.refunded) return { ...closed, reason: "refunded" };
     if (visits[0]?.ineligible) return { ...closed, reason: "ineligible" };
