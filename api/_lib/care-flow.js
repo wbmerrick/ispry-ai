@@ -14,8 +14,17 @@ import {
   safeNoticeKey,
   deliverStatus,
   planAkuteEvent,
+  runExpiryAlerts,
   runStaleAlerts,
 } from "./care-status.js";
+import { recordOpsEvent } from "./ops-metrics.js";
+import {
+  captureAuthorizedForPatient,
+  claimExpiryAlert,
+  expirePastAuthorizations,
+  listExpiringAuthorizations,
+  releaseExpiryAlerts,
+} from "./refund.js";
 import {
   activatePayment,
   claimNotice,
@@ -192,7 +201,14 @@ export async function applyAkuteEvent(event, opts = {}) {
       await markRequest(row.id, "closed", opts);
       return { ok: true, closed: true };
     }
-    return finishReviewed(row, opts);
+    const finished = await finishReviewed(row, opts);
+    if (finished.retry) return finished;
+    const captured = await captureAuthorizedForPatient({
+      patientId: row.akute_patient_id,
+      email: row.patient_email,
+    }, opts);
+    if (captured.retry) return { ok: false, retry: true };
+    return { ...finished, capture: captured.action || null };
   }
 
   if (plan.kind === "rx_sent") {
@@ -211,17 +227,28 @@ export async function applyAkuteEvent(event, opts = {}) {
 
 export async function sweepStaleQueue(opts = {}) {
   const env = opts.env || process.env;
-  if (!notifyConfigured()) return { alerted: 0, reason: "not_configured" };
+  if (!notifyConfigured()) return { alerted: 0, expiryAlerted: 0, reason: "not_configured" };
   const now = opts.now || Date.now();
   const storeOpts = { env, fetchImpl: opts.fetchImpl };
   const rows = await listStaleRows(now, env, storeOpts);
-  return runStaleAlerts({
+  const stale = await runStaleAlerts({
     rows,
     now,
     env,
     claim: (row) => claimStaleRow(row, now, env, storeOpts),
-    notify: (copy) => notifyPhysician(copy),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
     release: (claimed) => releaseStaleRows(claimed, storeOpts),
   });
+  if (stale.alerted > 0) await recordOpsEvent("stale_alert", storeOpts);
+  const expiring = await listExpiringAuthorizations(now, storeOpts);
+  const expiry = await runExpiryAlerts({
+    rows: expiring,
+    claim: (row) => claimExpiryAlert(row, now, storeOpts),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
+    release: (claimed) => releaseExpiryAlerts(claimed, storeOpts),
+  });
+  if (expiry.alerted > 0) await recordOpsEvent("auth_expiry_alert", storeOpts);
+  await expirePastAuthorizations(now, storeOpts);
+  return { alerted: stale.alerted || 0, expiryAlerted: expiry.alerted || 0 };
 }
 

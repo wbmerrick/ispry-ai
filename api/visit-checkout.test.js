@@ -1,0 +1,352 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { patientPaymentCopy, patientVoidCopy } from "./_lib/notify.js";
+import { expiryAlertCopy, runExpiryAlerts } from "./_lib/care-status.js";
+import { planStripeEvent } from "./stripe-webhook.js";
+import { handleReview } from "./review.js";
+import {
+  holdState,
+  patientVoidIdempotencyKey,
+  refundIdempotencyKey,
+  settleAccepted,
+  settleIneligible,
+  settlementPlan,
+} from "./_lib/refund.js";
+import {
+  buildVisitCheckoutBody,
+  cancelStripeAuthorization,
+  captureStripePayment,
+  createVisitCheckoutSession,
+  sessionIsAuthorizationHold,
+  visitCaptureKey,
+  visitCheckoutKey,
+  visitUsesPaymentLink,
+  visitVoidKey,
+} from "./_lib/visit-checkout.js";
+import { publicVisitUrl, visitCheckoutMode } from "./checkout.js";
+
+const REQ = "22222222-2222-4222-8222-222222222222";
+const ACTOR = "11111111-1111-4111-8111-111111111111";
+const PHI = /patient@example\.com|sinus|uti|sore throat|semaglutide|diagnosis/i;
+
+function visitRow(extra = {}) {
+  return {
+    id: REQ,
+    plan: "visit",
+    source: "checkout",
+    email: "patient@example.com",
+    amount_cents: 4900,
+    stripe_payment_intent_id: "pi_abc12345",
+    decision: "",
+    refund_status: "",
+    refund_id: "",
+    capture_status: "authorized",
+    ...extra,
+  };
+}
+
+function harness(initial, hooks = {}) {
+  let row = initial ? { ...initial } : null;
+  const audits = [];
+  const physicians = [];
+  const patients = [];
+  const released = [];
+  const stripe = [];
+  return {
+    audits,
+    physicians,
+    patients,
+    released,
+    stripe,
+    row: () => row,
+    deps: {
+      async load() { return row ? { ...row } : null; },
+      async save(_id, patch) {
+        row = { ...row, ...patch };
+        return { ...row };
+      },
+      async audit(entry) { audits.push(entry); return { saved: true }; },
+      async createRefund(args) {
+        stripe.push({ op: "refund", ...args });
+        return hooks.refund ? hooks.refund(args) : { id: "re_testrefund1", status: "succeeded", charge: "ch_testcharge1" };
+      },
+      async cancelAuthorization(args) {
+        stripe.push({ op: "void", ...args });
+        if (hooks.cancel) return hooks.cancel(args);
+        return { id: args.paymentIntent, status: "canceled" };
+      },
+      async captureAuthorization(args) {
+        stripe.push({ op: "capture", ...args });
+        if (hooks.capture) return hooks.capture(args);
+        return { id: args.paymentIntent, status: "succeeded", charge: "ch_testcharge1" };
+      },
+      async notifyPhysician(msg) { physicians.push(msg); return { sent: true }; },
+      async notifyPatient(msg) { patients.push(msg); return { sent: true }; },
+      async notifyReleased(msg) { released.push(msg); return { sent: true }; },
+      now: () => "2026-11-28T18:00:00.000Z",
+    },
+  };
+}
+
+test("the visit Payment Link is off unless the flag is on", () => {
+  assert.equal(visitUsesPaymentLink({}), false);
+  assert.equal(visitUsesPaymentLink({ STRIPE_VISIT_USE_PAYMENT_LINK: "0" }), false);
+  assert.equal(visitUsesPaymentLink({ STRIPE_VISIT_USE_PAYMENT_LINK: "true" }), true);
+  const env = {
+    STRIPE_SECRET_KEY: "sk_test_example",
+    STRIPE_VISIT_URL: "https://buy.stripe.com/test_visit_49",
+  };
+  assert.equal(visitCheckoutMode(env), "authorize");
+  assert.equal(publicVisitUrl(env), "");
+  assert.equal(visitCheckoutMode({ ...env, STRIPE_VISIT_USE_PAYMENT_LINK: "1" }), "payment_link");
+  assert.equal(publicVisitUrl({ ...env, STRIPE_VISIT_USE_PAYMENT_LINK: "1" }), "https://buy.stripe.com/test_visit_49");
+});
+
+test("checkout sessions authorize the card and ignore a condition", async () => {
+  const body = buildVisitCheckoutBody({
+    requestId: REQ,
+    email: "Patient@Example.com",
+    patientId: "pat_1",
+    condition: "sinus infection",
+  });
+  const decoded = decodeURIComponent(body.toString());
+  assert.match(decoded, /\[capture_method\]=manual/);
+  assert.match(decoded, /payment_method_types\[0\]=card/);
+  assert.match(decoded, /\[unit_amount\]=4900/);
+  assert.match(decoded, new RegExp(`\\[ispry_request_id\\]=${REQ}`));
+  assert.doesNotMatch(decoded, /sinus|condition/i);
+  const calls = [];
+  const created = await createVisitCheckoutSession({
+    requestId: REQ,
+    email: "patient@example.com",
+    patientId: "pat_1",
+    env: { STRIPE_SECRET_KEY: "sk_test_example", STRIPE_VISIT_PRICE_ID: "price_abc123" },
+    fetchImpl: async (_url, init) => {
+      calls.push(init);
+      return new Response(JSON.stringify({ id: "cs_test_abc12345", url: "https://checkout.stripe.com/c/pay/cs_test_abc12345" }), { status: 200 });
+    },
+  });
+  assert.equal(created.url, "https://checkout.stripe.com/c/pay/cs_test_abc12345");
+  assert.equal(calls[0].headers["Idempotency-Key"], visitCheckoutKey(REQ));
+  assert.match(decodeURIComponent(calls[0].body), /\[price\]=price_abc123/);
+  assert.doesNotMatch(calls[0].body, PHI);
+});
+
+test("an authorized visit is voided once, and a captured visit is refunded", async () => {
+  const open = harness(visitRow());
+  const first = await settleIneligible(REQ, { id: ACTOR }, open.deps);
+  assert.equal(first.action, "voided");
+  assert.equal(first.capture_status, "canceled");
+  assert.equal(open.stripe.length, 1);
+  assert.equal(open.stripe[0].op, "void");
+  assert.equal(open.stripe[0].idempotencyKey, visitVoidKey(REQ));
+  assert.equal(open.released[0].idempotencyKey, patientVoidIdempotencyKey(REQ));
+  assert.equal(open.released[0].to, "patient@example.com");
+  assert.doesNotMatch(patientVoidCopy().text, /symptoms:/i);
+  assert.match(patientVoidCopy().text, /were not charged/);
+  assert.match(patientVoidCopy().text, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
+
+  const again = await settleIneligible(REQ, { id: ACTOR }, open.deps);
+  assert.equal(again.action, "already_voided");
+  assert.equal(open.stripe.length, 1);
+
+  const paid = harness(visitRow({ capture_status: "captured", stripe_charge_id: "ch_abc12345" }));
+  const refunded = await settleIneligible(REQ, { id: ACTOR }, paid.deps);
+  assert.equal(refunded.action, "refunded");
+  assert.equal(paid.stripe.length, 1);
+  assert.equal(paid.stripe[0].op, "refund");
+  assert.equal(paid.stripe[0].idempotencyKey, refundIdempotencyKey(REQ));
+  assert.equal(paid.released.length, 0);
+});
+
+test("a hold that was already captured falls back to the refund path", async () => {
+  const h = harness(visitRow(), {
+    cancel() { return { id: "pi_abc12345", status: "succeeded", alreadyCaptured: true, charge: "ch_abc12345" }; },
+  });
+  const result = await settleIneligible(REQ, { id: ACTOR }, h.deps);
+  assert.equal(result.action, "refunded");
+  assert.equal(h.stripe.map((call) => call.op).join(","), "void,refund");
+  assert.equal(h.stripe[1].idempotencyKey, `ineligible-refund-${REQ}`);
+  assert.equal(h.row().capture_status, "captured");
+});
+
+test("accepting a visit captures once and a replay does not capture again", async () => {
+  const h = harness(visitRow());
+  const first = await settleAccepted(REQ, { id: ACTOR }, h.deps);
+  assert.equal(first.action, "captured");
+  assert.equal(h.stripe.length, 1);
+  assert.equal(h.stripe[0].idempotencyKey, visitCaptureKey(REQ));
+  assert.equal(h.row().decision, "accepted");
+  assert.equal(h.row().capture_status, "captured");
+  const second = await settleAccepted(REQ, { id: ACTOR }, h.deps);
+  assert.equal(second.action, "already_accepted");
+  assert.equal(h.stripe.length, 1);
+  assert.equal(holdState(h.row()), "captured");
+  assert.equal(settlementPlan(visitRow()).action, "void");
+  assert.equal(settlementPlan(visitRow({ capture_status: "" })).action, "refund");
+});
+
+test("capture and void Stripe calls reuse their idempotency keys", async () => {
+  const calls = [];
+  const env = { STRIPE_SECRET_KEY: "sk_test_example" };
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (String(url).endsWith("/capture")) {
+      return new Response(JSON.stringify({ id: "pi_abc12345", status: "succeeded", latest_charge: "ch_abc12345" }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ id: "pi_abc12345", status: "canceled" }), { status: 200 });
+  };
+  await captureStripePayment({
+    paymentIntent: "pi_abc12345",
+    requestId: REQ,
+    idempotencyKey: visitCaptureKey(REQ),
+    env,
+    fetchImpl,
+  });
+  await captureStripePayment({
+    paymentIntent: "pi_abc12345",
+    requestId: REQ,
+    idempotencyKey: visitCaptureKey(REQ),
+    env,
+    fetchImpl,
+  });
+  await cancelStripeAuthorization({
+    paymentIntent: "pi_abc12345",
+    requestId: REQ,
+    idempotencyKey: visitVoidKey(REQ),
+    env,
+    fetchImpl,
+  });
+  assert.equal(calls[0].init.headers["Idempotency-Key"], calls[1].init.headers["Idempotency-Key"]);
+  assert.equal(calls[2].init.headers["Idempotency-Key"], visitVoidKey(REQ));
+  assert.match(calls[2].init.body, /cancellation_reason=requested_by_customer/);
+  await assert.rejects(
+    () => captureStripePayment({
+      paymentIntent: "pi_abc12345",
+      requestId: REQ,
+      idempotencyKey: "visit-capture-other",
+      env,
+      fetchImpl,
+    }),
+    (err) => err.code === "bad_idempotency_key",
+  );
+});
+
+test("an unpaid manual checkout is an authorization and a paid one is a charge", () => {
+  const authorized = planStripeEvent({
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        mode: "payment",
+        payment_status: "unpaid",
+        amount_total: 4900,
+        currency: "usd",
+        customer: "cus_abc",
+        customer_details: { email: "patient@example.com" },
+        metadata: { ispry_capture: "manual", ispry_plan: "visit", condition: "UTI" },
+      },
+    },
+  });
+  assert.match(authorized.title, /AUTHORIZED/);
+  assert.doesNotMatch(authorized.title, /PAID/);
+  assert.equal(authorized.patientMail.stage, "authorized");
+  assert.equal(sessionIsAuthorizationHold({
+    payment_status: "unpaid",
+    metadata: { ispry_capture: "manual", condition: "UTI" },
+  }), true);
+  assert.doesNotMatch(JSON.stringify(authorized), /UTI/);
+  const copy = patientPaymentCopy({ plan: "visit", amount: "$49.00 USD", stage: "authorized" });
+  assert.match(copy.subject, /authorized/);
+  assert.match(copy.text, /charges that amount only after your physician accepts/);
+  assert.match(copy.text, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
+  assert.doesNotMatch(copy.text, PHI);
+
+  const paid = planStripeEvent({
+    type: "checkout.session.completed",
+    data: { object: { mode: "payment", payment_status: "paid", amount_total: 4900, currency: "usd", customer_details: { email: "patient@example.com" } } },
+  });
+  assert.match(paid.title, /PAID/);
+  assert.equal(paid.patientMail.stage, "paid");
+});
+
+test("authorization expiry mail is one count and is not sent again after a failure releases it", async () => {
+  const copy = expiryAlertCopy(2);
+  assert.match(copy.text, /2 visit authorizations expire within 24 hours/);
+  assert.doesNotMatch(`${copy.subject}\n${copy.text}`, PHI);
+  const released = [];
+  const failed = await runExpiryAlerts({
+    rows: [{ id: REQ }, { id: "33333333-3333-4333-8333-333333333333" }],
+    claim: async () => true,
+    notify: async () => ({ sent: false, reason: "http_502" }),
+    release: async (rows) => { released.push(...rows); },
+  });
+  assert.equal(failed.alerted, 0);
+  assert.equal(released.length, 2);
+  const sent = [];
+  const ok = await runExpiryAlerts({
+    rows: [{ id: REQ }],
+    claim: async () => true,
+    notify: async (msg) => { sent.push(msg); return { sent: true }; },
+  });
+  assert.equal(ok.alerted, 1);
+  assert.equal(sent.length, 1);
+  const none = await runExpiryAlerts({
+    rows: [{ id: REQ }],
+    claim: async () => false,
+    notify: async () => { throw new Error("should not send"); },
+  });
+  assert.equal(none.alerted, 0);
+});
+
+test("the physician can accept a visit and a patient cannot", async () => {
+  const h = harness(visitRow());
+  const denied = await call({
+    method: "POST",
+    body: { id: REQ, decision: "accepted" },
+    sessionUser: async () => ({ id: ACTOR, email: "patient@example.com", role: "" }),
+  }, { env: { PHYSICIAN_EMAILS: "physician@example.com" } });
+  assert.equal(denied.status, 403);
+  const accepted = await call({
+    method: "POST",
+    body: { id: REQ, decision: "accepted" },
+    sessionUser: async () => ({ id: ACTOR, email: "physician@example.com", role: "" }),
+    accept: (id, actor, deps) => settleAccepted(id, actor, deps),
+    settleDeps: h.deps,
+  }, { env: { PHYSICIAN_EMAILS: "physician@example.com" } });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.action, "captured");
+  assert.equal(accepted.body.capture_status, "captured");
+  assert.doesNotMatch(JSON.stringify(accepted.body), PHI);
+});
+
+function call(req, deps) {
+  const headers = { origin: "https://ispry.ai", authorization: `Bearer ${"a".repeat(30)}`, ...(req.headers || {}) };
+  return new Promise((resolve) => {
+    const res = {
+      statusCode: 200,
+      headers: {},
+      setHeader(k, v) { this.headers[k] = v; },
+      end(body) { resolve({ status: this.statusCode, body: JSON.parse(body) }); },
+    };
+    handleReview({ url: "/api/review", method: req.method, body: req.body, headers }, res, { ...deps, sessionUser: req.sessionUser, accept: req.accept, settleDeps: req.settleDeps });
+  });
+}
+
+test("public pages say the card is authorized and keep the ineligible refund sentence", async () => {
+  const root = path.join(import.meta.dirname, "..", "public");
+  for (const name of ["index.html", "pricing.html", "terms.html", "good-faith-estimate.html"]) {
+    const html = await readFile(path.join(root, name), "utf8");
+    assert.match(html, /authorized for \$49/, name);
+    assert.match(html, /charges it only after your physician accepts|charges that \$49 only after your physician accepts/, name);
+    assert.match(html, /full refund of the iSpry visit fee as soon as the request is found ineligible/, name);
+  }
+  const sql = await readFile(path.join(import.meta.dirname, "..", "supabase/migrations/20261128210000_ispry_visit_authorization.sql"), "utf8");
+  assert.match(sql, /capture_status/);
+  assert.match(sql, /ispry_ops_events/);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on table public\.ispry_ops_events from public, anon, authenticated/);
+  assert.doesNotMatch(sql, /create policy/i);
+  assert.doesNotMatch(sql, /email|symptom|diagnosis/i);
+});

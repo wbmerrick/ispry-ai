@@ -17,7 +17,7 @@ import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteMemberRequest } from "./_lib/care-flow.js";
 import { displayMembership, memberBenefitDenial, resolveMembership, summarizeSubscriptions } from "./_lib/membership.js";
-import { checkoutUrl, portalUrl, visitUrl } from "./checkout.js";
+import { checkoutUrl, portalUrl, publicVisitUrl, visitCheckoutMode } from "./checkout.js";
 import { bookingFollowUrl, formsFollowUrl, FORMS_BUNDLES } from "./handoff.js";
 
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -113,7 +113,8 @@ export default async function handler(req, res) {
       links: {
         portal_url: portalUrl(),
         join_url: checkoutUrl(),
-        visit_url: visitUrl() || null,
+        visit_url: publicVisitUrl() || null,
+        visit_mode: visitCheckoutMode(),
         forms_url: formsFollowUrl(formsKind) || null,
         forms_kind: formsKind || null,
         booking_url: bookingFollowUrl() || null,
@@ -139,7 +140,8 @@ export default async function handler(req, res) {
   if (denial) {
     return json(res, 402, {
       ...denial,
-      visit_url: visitUrl() || null,
+      visit_url: publicVisitUrl() || null,
+      visit_mode: visitCheckoutMode(),
       join_url: checkoutUrl(),
     });
   }

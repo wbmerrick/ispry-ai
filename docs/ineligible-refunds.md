@@ -21,9 +21,11 @@ The Akute task for a paid visit, an included member visit, or a member-page requ
 
 ## $49 one-time visits
 
-`checkout.session.completed` with `mode=payment` inserts `ispry_requests` (plan `visit`). The row stores the checkout id, payment intent, customer id, amount, account email, and Akute patient id when those values match the expected id shapes. Stripe metadata is not copied, so a condition never lands in this table.
+`checkout.session.completed` with `mode=payment` inserts `ispry_requests` (plan `visit`). The row stores the checkout id, payment intent, customer id, amount, account email, capture status, and Akute patient id when those values match the expected id shapes. Stripe metadata is not copied, so a condition never lands in this table.
 
-Marking that row ineligible calls the Stripe Refunds API:
+An authorized visit (`capture_status=authorized`) is not charged yet. Marking it ineligible cancels the PaymentIntent (`Idempotency-Key: visit-void-<request uuid>`) and emails the patient that the hold was released. The Refunds API is not called. If Stripe says that hold was already captured, this path falls through to the refund below. See [`visit-authorization.md`](visit-authorization.md).
+
+A visit that is already `captured` (including a Payment Link checkout) calls the Stripe Refunds API:
 
 - amount `4900` cents
 - `payment_intent` (or the charge id if that is all the row has)
