@@ -13,6 +13,7 @@ import {
   EXPIRY_ALERT_MS,
   cancelStripeAuthorization,
   captureStripePayment,
+  responseSchemaMissing,
   visitCaptureFields,
   visitCaptureKey,
   visitVoidKey,
@@ -40,7 +41,10 @@ const ID_RE = {
 };
 
 const REQUEST_COLUMNS = "id,user_id,email,plan,source,amount_cents,stripe_payment_intent_id,stripe_charge_id,stripe_customer_id,decision,decided_by,refund_id,refund_status,refund_email_sent_at,capture_status,authorized_at,capture_expires_at,captured_at,voided_at,expiry_alerted_at";
+const LEGACY_REQUEST_COLUMNS = "id,user_id,email,plan,source,amount_cents,stripe_payment_intent_id,stripe_charge_id,stripe_customer_id,decision,decided_by,refund_id,refund_status,refund_email_sent_at";
 const PUBLIC_COLUMNS = "id,plan,source,amount_cents,decision,refund_status,refund_id,created_at,capture_status,capture_expires_at";
+const LEGACY_PUBLIC_COLUMNS = "id,plan,source,amount_cents,decision,refund_status,refund_id,created_at";
+const CAPTURE_FIELDS = ["capture_status", "authorized_at", "capture_expires_at", "captured_at", "voided_at", "expiry_alerted_at"];
 
 export function safeRequestId(id) {
   const s = String(id || "");
@@ -357,25 +361,43 @@ async function rest(path, init, opts) {
   }
 }
 
-function storeFailure(reason, retry = false) {
+function storeFailure(reason, retry = false, schemaMissing = false) {
   const err = new Error(safeCode(reason, "store_error"));
   err.code = err.message;
   err.retry = Boolean(retry);
+  err.schemaMissing = Boolean(schemaMissing);
   return err;
+}
+
+function withoutCaptureFields(row) {
+  const copy = { ...row };
+  for (const key of CAPTURE_FIELDS) delete copy[key];
+  return copy;
 }
 
 export async function loadRequest(id, opts = {}) {
   const requestId = safeRequestId(id);
   if (!requestId) return null;
   if (!serviceKey(storeOpts(opts).env)) throw storeFailure("not_configured");
-  const got = await rest(
+  let legacy = false;
+  let got = await rest(
     `ispry_requests?id=eq.${requestId}&select=${REQUEST_COLUMNS}&limit=1`,
     { method: "GET" },
     opts,
   );
-  if (!got.ok) throw storeFailure(got.reason, got.retry);
+  if (!got.ok && responseSchemaMissing(got)) {
+    legacy = true;
+    got = await rest(
+      `ispry_requests?id=eq.${requestId}&select=${LEGACY_REQUEST_COLUMNS}&limit=1`,
+      { method: "GET" },
+      opts,
+    );
+  }
+  if (!got.ok) throw storeFailure(got.reason, got.retry, responseSchemaMissing(got));
   const rows = Array.isArray(got.data) ? got.data : [];
-  return rowFromDb(rows[0]);
+  const row = rowFromDb(rows[0]);
+  if (row && legacy) row.capture_schema = false;
+  return row;
 }
 
 export async function updateRequest(id, patch, opts = {}) {
@@ -398,17 +420,19 @@ export async function updateRequest(id, patch, opts = {}) {
   for (const key of ["authorized_at", "capture_expires_at", "captured_at", "voided_at", "expiry_alerted_at"]) {
     if (patch[key]) body[key] = patch[key];
   }
-  const got = await rest(`ispry_requests?id=eq.${requestId}`, {
+  let got = await rest(`ispry_requests?id=eq.${requestId}`, {
     method: "PATCH",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify(body),
   }, opts);
-  if (!got.ok) {
-    const err = new Error(got.reason || "store_error");
-    err.code = safeCode(got.reason, "store_error");
-    err.retry = Boolean(got.retry);
-    throw err;
+  if (!got.ok && responseSchemaMissing(got)) {
+    got = await rest(`ispry_requests?id=eq.${requestId}`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(withoutCaptureFields(body)),
+    }, opts);
   }
+  if (!got.ok) throw storeFailure(got.reason, got.retry, responseSchemaMissing(got));
   const rows = Array.isArray(got.data) ? got.data : [];
   return rowFromDb(rows[0]) || { id: requestId };
 }
@@ -452,11 +476,20 @@ async function findByColumn(column, value, opts) {
 async function insertRequest(row, opts) {
   const { env } = storeOpts(opts);
   if (!serviceKey(env)) return { saved: false, reason: "not_configured" };
-  const got = await rest("ispry_requests", {
+  let payload = row;
+  let got = await rest("ispry_requests", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify(row),
+    body: JSON.stringify(payload),
   }, opts);
+  if (!got.ok && responseSchemaMissing(got)) {
+    payload = withoutCaptureFields(row);
+    got = await rest("ispry_requests", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(payload),
+    }, opts);
+  }
   if (got.status === 409) {
     const column = row.stripe_checkout_session_id ? "stripe_checkout_session_id" : "";
     const value = row.stripe_checkout_session_id || "";
@@ -507,11 +540,18 @@ export async function recordCoveredVisit({ userId, email, source } = {}, opts = 
 export async function listRequests(opts = {}) {
   const { env } = storeOpts(opts);
   if (!serviceKey(env)) return { requests: [], reason: "not_configured" };
-  const got = await rest(
+  let got = await rest(
     `ispry_requests?select=${PUBLIC_COLUMNS}&order=created_at.desc&limit=30`,
     { method: "GET" },
     opts,
   );
+  if (!got.ok && responseSchemaMissing(got)) {
+    got = await rest(
+      `ispry_requests?select=${LEGACY_PUBLIC_COLUMNS}&order=created_at.desc&limit=30`,
+      { method: "GET" },
+      opts,
+    );
+  }
   if (!got.ok) return { requests: [], reason: safeCode(got.reason, "store_error"), retry: Boolean(got.retry) };
   const rows = Array.isArray(got.data) ? got.data : [];
   return {
@@ -750,7 +790,8 @@ export async function settleIneligible(requestId, actor, deps) {
     return { ok: false, status: 503, error: "store_unavailable" };
   }
   if (!row) return { ok: false, status: 404, error: "not_found" };
-  let plan = settlementPlan(row);
+  // Missing capture columns: do not cancel a PaymentIntent. A stored charge still refunds.
+  let plan = settlementPlan(row.capture_schema === false ? { ...row, capture_status: "" } : row);
 
   if (plan.action === "already_refunded" || plan.action === "already_flagged") {
     await auditOrNote(deps, {
@@ -1088,11 +1129,28 @@ export async function settleAccepted(requestId, actor, deps) {
   try {
     row = await deps.load(id);
   } catch (e) {
+    if (e?.schemaMissing) {
+      console.error("visit capture", id, "schema_missing");
+      return { ok: true, status: 200, action: "capture_unavailable", capture_status: null };
+    }
     console.error("visit capture", id, safeCode(e?.code, "store_error"));
     return { ok: false, status: 503, error: "store_unavailable" };
   }
   if (!row) return { ok: false, status: 404, error: "not_found" };
   if (row.decision === "ineligible") return { ok: false, status: 409, error: "already_ineligible" };
+  if (row.capture_schema === false) {
+    console.error("visit capture", id, "schema_missing");
+    try {
+      await deps.save(id, {
+        decision: "accepted",
+        decided_at: now(),
+        decided_by: actorId || undefined,
+      });
+    } catch (e) {
+      if (!e?.schemaMissing) console.error("visit capture", id, safeCode(e?.code, "store_error"));
+    }
+    return { ok: true, status: 200, action: "capture_unavailable", capture_status: null };
+  }
   const hold = holdState(row);
   if (row.decision === "accepted" && (row.plan === "membership" || hold === "captured")) {
     await auditOrNote(deps, { requestId: id, actorId, action: "visit_accept_replay", detail: "already_accepted" });
@@ -1107,6 +1165,10 @@ export async function settleAccepted(requestId, actor, deps) {
         capture_status: hold === "captured" ? "captured" : undefined,
       });
     } catch (e) {
+      if (e?.schemaMissing) {
+        console.error("visit capture", id, "schema_missing");
+        return { ok: true, status: 200, action: "capture_unavailable", capture_status: null };
+      }
       console.error("visit capture", id, safeCode(e?.code, "store_error"));
       return { ok: false, status: 503, error: "store_unavailable" };
     }
@@ -1258,9 +1320,11 @@ export async function markCaptureState({ paymentIntent, status } = {}, opts = {}
   try {
     row = await loadRequest(found.id, opts);
   } catch (e) {
+    if (e?.schemaMissing) return { matched: false, skipped: "schema_missing" };
     return { matched: false, retry: Boolean(e?.retry), reason: safeCode(e?.code, "store_error") };
   }
   if (!row || row.plan !== "visit") return { matched: false, reason: "no_match" };
+  if (row.capture_schema === false) return { matched: true, requestId: row.id, skipped: "schema_missing" };
   if (row.capture_status === status) return { matched: true, requestId: row.id, unchanged: true };
   if (row.capture_status === "captured" && status !== "captured") {
     return { matched: true, requestId: row.id, ignored: "already_captured" };

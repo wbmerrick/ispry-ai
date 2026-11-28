@@ -17,7 +17,7 @@ import { consumeDailyCap } from "./_lib/usage.js";
 import { memberBenefitDenial, resolveMembership } from "./_lib/membership.js";
 import { randomUUID } from "node:crypto";
 import { checkoutUrl, publicVisitUrl, visitCheckoutMode } from "./checkout.js";
-import { createVisitCheckoutSession } from "./_lib/visit-checkout.js";
+import { openVisitCheckout } from "./_lib/visit-checkout.js";
 import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteIntakeFiled } from "./_lib/care-flow.js";
@@ -409,23 +409,22 @@ export default async function handler(req, res) {
     // Heads-up to the physician (no identifiers and no clinical detail — just that a task is
     // waiting in Akute). The condition/pathway and likely diagnosis live only in Akute, never
     // in this email, since the email provider is not covered by a BAA.
-    await notifyPhysician({
-      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}`,
-      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? "Stripe authorizes the $49 visit. The card is charged only after you accept the request" : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.`,
-    });
-
     let checkout = null;
     let visitCheckout = null;
+    let visitStep = "Stripe authorizes the $49 visit. The card is charged only after you accept the request";
     if (after === "pay" && plan === "visit" && visitCheckoutMode() === "authorize") {
-      const created = await createVisitCheckoutSession({
+      const opened = await openVisitCheckout({
         requestId: randomUUID(),
         email: p.email,
         patientId,
+        req,
       });
-      if (created.url) checkout = created.url;
-      else {
-        visitCheckout = "authorize_unavailable";
-        console.error("visit checkout", created.reason || "unavailable");
+      if (opened.url) {
+        checkout = opened.url;
+        if (opened.fallback) visitStep = "Stripe one-time visit payment ($49, charged at checkout)";
+      } else {
+        visitCheckout = "payment_link_missing";
+        visitStep = "the $49 visit checkout did not open; the office collects the fee";
       }
     } else if (after === "pay") {
       const base = plan === "visit" ? publicVisitUrl() : checkoutUrl();
@@ -436,8 +435,14 @@ export default async function handler(req, res) {
         checkout = u.href;
       } else if (plan === "visit") {
         visitCheckout = "payment_link_missing";
+        visitStep = "the $49 visit checkout did not open; the office collects the fee";
       }
     }
+
+    await notifyPhysician({
+      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}`,
+      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? visitStep : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.`,
+    });
 
     return json(res, 200, {
       ok: true,

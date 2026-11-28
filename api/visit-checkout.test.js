@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { patientPaymentCopy, patientVoidCopy } from "./_lib/notify.js";
+import { alertRouteFailure } from "./_lib/alert.js";
 import { expiryAlertCopy, runExpiryAlerts } from "./_lib/care-status.js";
 import { planStripeEvent } from "./stripe-webhook.js";
 import { handleReview } from "./review.js";
 import {
   holdState,
   patientVoidIdempotencyKey,
+  recordPaidVisit,
   refundIdempotencyKey,
   settleAccepted,
   settleIneligible,
@@ -19,6 +21,7 @@ import {
   cancelStripeAuthorization,
   captureStripePayment,
   createVisitCheckoutSession,
+  openVisitCheckout,
   sessionIsAuthorizationHold,
   visitCaptureKey,
   visitCheckoutKey,
@@ -132,6 +135,118 @@ test("checkout sessions authorize the card and ignore a condition", async () => 
   assert.equal(calls[0].headers["Idempotency-Key"], visitCheckoutKey(REQ));
   assert.match(decodeURIComponent(calls[0].body), /\[price\]=price_abc123/);
   assert.doesNotMatch(calls[0].body, PHI);
+});
+
+test("a failed authorization falls back to the payment link and alerts once", async () => {
+  const store = new Map();
+  const notes = [];
+  const env = {
+    STRIPE_SECRET_KEY: "sk_test_example",
+    STRIPE_VISIT_URL: "https://buy.stripe.com/test_visit_49",
+    SUPABASE_SERVICE_ROLE_KEY: "",
+  };
+  const alert = (error) => alertRouteFailure(null, { route: "visit-checkout", error, status: 502 }, {
+    notify: async (msg) => { notes.push(msg); return { sent: true }; },
+    store,
+    now: 1_700_000_000_000,
+  });
+  let stripeCalls = 0;
+  const denied = await openVisitCheckout({
+    requestId: REQ,
+    email: "patient@example.com",
+    patientId: "pat_1",
+    env,
+    storeReady: async () => ({ ready: true }),
+    alert,
+    fetchImpl: async () => {
+      stripeCalls += 1;
+      return new Response(JSON.stringify({ error: { code: "secret_key_required", message: "patient@example.com sinus" } }), { status: 403 });
+    },
+  });
+  assert.equal(denied.fallback, true);
+  assert.equal(denied.mode, "payment_link");
+  assert.equal(denied.reason, "secret_key_required");
+  assert.match(denied.url, /^https:\/\/buy\.stripe\.com\/test_visit_49\?/);
+  assert.match(denied.url, /client_reference_id=pat_1/);
+  assert.equal(stripeCalls, 1);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].text, /secret_key_required/);
+  assert.doesNotMatch(`${notes[0].subject}\n${notes[0].text}`, PHI);
+
+  const again = await openVisitCheckout({
+    requestId: REQ,
+    email: "patient@example.com",
+    patientId: "pat_1",
+    env,
+    storeReady: async () => ({ ready: true }),
+    alert,
+    fetchImpl: async () => {
+      stripeCalls += 1;
+      return new Response(JSON.stringify({ error: { code: "secret_key_required" } }), { status: 403 });
+    },
+  });
+  assert.equal(again.fallback, true);
+  assert.equal(notes.length, 1);
+
+  let schemaStripe = 0;
+  const missing = await openVisitCheckout({
+    requestId: REQ,
+    email: "patient@example.com",
+    patientId: "pat_9",
+    env,
+    storeReady: async () => ({ ready: false, reason: "schema_missing" }),
+    alert: async (error) => {
+      notes.push({ schema: error.code });
+      return { sent: true };
+    },
+    fetchImpl: async () => { schemaStripe += 1; return new Response("{}", { status: 500 }); },
+  });
+  assert.equal(schemaStripe, 0);
+  assert.equal(missing.reason, "schema_missing");
+  assert.match(missing.url, /client_reference_id=pat_9/);
+  assert.equal(notes.at(-1).schema, "schema_missing");
+});
+
+test("capture and void do nothing to Stripe when the capture columns are missing", async () => {
+  const bodies = [];
+  const recorded = await recordPaidVisit({
+    id: "cs_test_abc12345",
+    mode: "payment",
+    payment_status: "paid",
+    amount_total: 4900,
+    payment_intent: "pi_abc12345",
+    customer: "cus_abc12345",
+    customer_details: { email: "patient@example.com" },
+    metadata: { condition: "sinus infection" },
+  }, {
+    env: { SUPABASE_SERVICE_ROLE_KEY: "service-role-test" },
+    supabaseUrl: "https://example.supabase.co",
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      bodies.push(body);
+      if (body.capture_status) {
+        return new Response(JSON.stringify({
+          code: "PGRST204",
+          message: "Could not find the 'capture_status' column of 'ispry_requests' in the schema cache",
+        }), { status: 400 });
+      }
+      return new Response(JSON.stringify([{ id: body.id }]), { status: 201 });
+    },
+  });
+  assert.equal(recorded.saved, true);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].capture_status, undefined);
+  assert.doesNotMatch(JSON.stringify(bodies[1]), /sinus/);
+
+  const open = harness(visitRow({ capture_schema: false, capture_status: "authorized" }));
+  const accepted = await settleAccepted(REQ, { id: ACTOR }, open.deps);
+  assert.equal(accepted.action, "capture_unavailable");
+  assert.equal(open.stripe.length, 0);
+
+  const ineligible = await settleIneligible(REQ, { id: ACTOR }, open.deps);
+  assert.equal(ineligible.action, "refunded");
+  assert.equal(open.stripe.length, 1);
+  assert.equal(open.stripe[0].op, "refund");
 });
 
 test("an authorized visit is voided once, and a captured visit is refunded", async () => {

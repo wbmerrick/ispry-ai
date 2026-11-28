@@ -25,7 +25,7 @@ Physician-led telehealth landing site + Spry AI intake for Tennessee.
 - your iSpry physician reviews requests 24/7, including nights, weekends, and holidays
 - Does not enroll Medicare beneficiaries and does not bill Medicare
 - Offers physician-led weight loss; the physician may prescribe a GLP-1 when appropriate (medication billed separately by the pharmacy)
-The $49 visit authorizes the card and charges it only after the physician accepts the request. The server creates a Stripe Checkout Session with `capture_method=manual`. Set `STRIPE_VISIT_USE_PAYMENT_LINK=1` to keep the old immediate-capture Payment Link in `STRIPE_VISIT_URL` (must be `https://buy.stripe.com/...`). Do not point that link at the $100 membership link. Setup: [`docs/visit-authorization.md`](docs/visit-authorization.md).
+The $49 visit authorizes the card and charges it only after the physician accepts the request. The server creates a Stripe Checkout Session with `capture_method=manual`. If that session cannot be created, intake falls back to the immediate-capture Payment Link in `STRIPE_VISIT_URL` (must be `https://buy.stripe.com/...`) and emails the physician once per error. Set `STRIPE_VISIT_USE_PAYMENT_LINK=1` to use that link every time. Do not point it at the $100 membership link. Setup: [`docs/visit-authorization.md`](docs/visit-authorization.md).
 
 ## Required for AI
 
@@ -131,7 +131,7 @@ Config probe: `GET /api/handoff?check=1` reports `akute_configured`, `forms_conf
 - optional `SUPABASE_URL`, `SUPABASE_ANON_KEY` for the account gate
 - `STRIPE_WEBHOOK_SECRET` (Stripe → Developers → Webhooks → the ispry.ai endpoint → Reveal signing secret) — required for `/api/stripe-webhook`
 - `STRIPE_SECRET_KEY` (a restricted key with Subscriptions: write, Customers: write, Checkout Sessions: write, PaymentIntents: write, and Refunds: write) — lets the webhook store the Akute patient id on the subscription, authorize and later capture or void a $49 visit, and refund a visit that was already captured; without it, later events fall back to email matching and the refund or void is reported to the physician instead of issued
-- optional `STRIPE_CHECKOUT_URL`, `STRIPE_PORTAL_URL`, `STRIPE_VISIT_URL` (one-time $49 Payment Link, used only when `STRIPE_VISIT_USE_PAYMENT_LINK=1`), optional `STRIPE_VISIT_PRICE_ID`
+- optional `STRIPE_CHECKOUT_URL`, `STRIPE_PORTAL_URL`, `STRIPE_VISIT_URL` (one-time $49 Payment Link: automatic fallback when authorization cannot start, and the only visit checkout when `STRIPE_VISIT_USE_PAYMENT_LINK=1`), optional `STRIPE_VISIT_PRICE_ID`
 - optional `RESEND_API_KEY` + `NOTIFY_TO` (+ `NOTIFY_FROM` once the ispry.ai domain is verified in Resend) — emails the physician a no-identifier heads-up when an intake task or membership event lands in Akute
 - `CRON_SECRET`, `AKUTE_WEBHOOK_SECRET`, and the review-queue migration — stale-review alerts and PHI-free patient status mail. Setup: [`docs/care-status.md`](docs/care-status.md)
 

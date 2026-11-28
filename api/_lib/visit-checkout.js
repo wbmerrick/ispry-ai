@@ -6,6 +6,8 @@
 
 import { safeStripeUrl } from "./guard.js";
 import { normalizeEmail } from "./membership.js";
+import { supabaseConfig } from "../auth-config.js";
+import { alertRouteFailure } from "./alert.js";
 
 export const VISIT_PRICE_CENTS = 4900;
 export const AUTH_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
@@ -148,6 +150,105 @@ async function readPaymentIntent(paymentIntent, env, fetchImpl) {
     return got.ok ? got.data : null;
   } catch {
     return null;
+  }
+}
+
+const SCHEMA_CODES = new Set(["42703", "PGRST204", "PGRST205", "42P01", "23514"]);
+
+/** PostgREST said a capture column, the new decision check, or the table is missing. */
+export function responseSchemaMissing(result) {
+  const code = String(result?.data?.code || result?.code || "");
+  if (SCHEMA_CODES.has(code) && code !== "23514") return true;
+  if (result?.status === 404) return true;
+  const message = String(result?.data?.message || "");
+  if (/could not find the .+ column|could not find the table|column .+ does not exist|schema cache/i.test(message)) return true;
+  if (code === "23514" && /capture_status|decision_check/.test(message)) return true;
+  return false;
+}
+
+function safeReason(raw) {
+  const s = String(raw || "session_failed").trim().toLowerCase();
+  return /^[a-z0-9_]{1,80}$/.test(s) ? s : "session_failed";
+}
+
+/** Immediate-capture Payment Link, with the chart id when it is a safe token. */
+export function visitPaymentLinkUrl({ patientId, email, env = process.env } = {}) {
+  const base = safeStripeUrl(env.STRIPE_VISIT_URL || "") || "";
+  if (!base) return "";
+  try {
+    const u = new URL(base);
+    if (PATIENT_RE.test(String(patientId || ""))) u.searchParams.set("client_reference_id", String(patientId));
+    const mail = normalizeEmail(email);
+    if (mail) u.searchParams.set("prefilled_email", mail);
+    return u.href;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * True when capture_status can be selected. A missing service role does not
+ * block authorization. A missing column or table does.
+ */
+export async function captureSchemaReady({ env = process.env, fetchImpl } = {}) {
+  const key = String(env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!key) return { ready: true, skipped: "not_configured" };
+  const base = (env.SUPABASE_URL && String(env.SUPABASE_URL).replace(/\/$/, "")) || supabaseConfig().url;
+  try {
+    const response = await (fetchImpl || fetch)(
+      `${base}/rest/v1/ispry_requests?select=capture_status&limit=1`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/json" } },
+    );
+    const data = await response.json().catch(() => null);
+    if (response.ok) return { ready: true };
+    if (responseSchemaMissing({ status: response.status, data })) return { ready: false, reason: "schema_missing" };
+    if (response.status >= 500) return { ready: true, skipped: "store_unavailable" };
+    return { ready: false, reason: "schema_missing" };
+  } catch {
+    return { ready: true, skipped: "unreachable" };
+  }
+}
+
+/**
+ * Authorize when Stripe and the capture columns are ready.
+ * Any failure falls back to STRIPE_VISIT_URL so the patient can still pay.
+ * The alert is one email per error code per 15 minutes, with no patient detail.
+ */
+export async function openVisitCheckout(args = {}) {
+  const env = args.env || process.env;
+  const fail = async (reason) => {
+    const code = safeReason(reason);
+    console.error("visit checkout fallback", code);
+    const notify = args.alert || ((error) => alertRouteFailure(args.req, {
+      route: "visit-checkout",
+      error,
+      status: 502,
+    }, args.alertDeps));
+    try {
+      await notify(Object.assign(new Error(code), { code }));
+    } catch {
+      /* the patient link still returns */
+    }
+    const url = visitPaymentLinkUrl({ ...args, env });
+    if (!url) return { url: "", mode: "unavailable", reason: code, fallback: false };
+    return { url, mode: "payment_link", reason: code, fallback: true };
+  };
+
+  if (visitUsesPaymentLink(env)) {
+    const url = visitPaymentLinkUrl({ ...args, env });
+    return url
+      ? { url, mode: "payment_link", fallback: false }
+      : { url: "", mode: "unavailable", reason: "payment_link_missing", fallback: false };
+  }
+
+  try {
+    const schema = args.storeReady ? await args.storeReady() : await captureSchemaReady({ env, fetchImpl: args.fetchImpl });
+    if (schema && schema.ready === false) return fail(schema.reason || "schema_missing");
+    const created = await createVisitCheckoutSession({ ...args, env });
+    if (created.url) return { url: created.url, mode: "authorize", fallback: false };
+    return fail(created.reason || "session_failed");
+  } catch {
+    return fail("session_failed");
   }
 }
 
