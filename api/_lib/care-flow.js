@@ -213,7 +213,8 @@ export async function applyAkuteEvent(event, opts = {}) {
   if (plan.kind === "rx_sent" && !rxEventIsFresh(plan.at, now)) return { ok: true, ignored: "rx_stale" };
 
   if (plan.kind === "reviewed" || plan.kind === "closed") {
-    let row = await findByTaskId(plan.taskId, opts);
+    const lookup = plan.kind === "reviewed" ? { ...opts, includeReviewed: true } : opts;
+    let row = await findByTaskId(plan.taskId, lookup);
     if (!row && plan.patientId) {
       row = await findSoleQueued(plan.patientId, new Date(now - REQUEST_LOOKBACK_MS).toISOString(), opts);
     }

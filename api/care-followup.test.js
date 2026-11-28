@@ -474,6 +474,19 @@ test("a prescription update does not send the visit summary before the task is c
     for (const mail of mailed) {
       for (const word of POISON) assert.equal(`${mail.subject}\n${mail.text}`.includes(word), false, word);
     }
+    row.status = "reviewed";
+    const before = mailed.length;
+    const completed = await applyAkuteEvent({
+      resource_type: "Tasks",
+      event_type: "update",
+      patient_id: "pat_1",
+      data: { id: "task_abc123", status: "completed", description: "Problem: sore throat semaglutide" },
+    }, { now: Date.parse("2026-11-28T19:00:00.000Z") });
+    assert.equal(completed.summary, true);
+    assert.match(mailed.slice(before).map((mail) => mail.subject).join("\n"), /your visit summary is ready/);
+    for (const mail of mailed.slice(before)) {
+      for (const word of POISON) assert.equal(`${mail.subject}\n${mail.text}`.includes(word), false, word);
+    }
   } finally {
     globalThis.fetch = real;
     for (const [k, v] of Object.entries(prev)) {

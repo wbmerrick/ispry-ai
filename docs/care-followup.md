@@ -35,7 +35,7 @@ A failed send clears the claim so the next day's run can try yesterday's date on
 
 ## Visit summary notice
 
-When the physician marks an intake or a paid one-time visit **completed** in Akute (the task-update webhook), the patient gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). Submitting the intake does not send that email. Filing the intake sends only "we received your request." A prescription update does not send it either, including when that update is what marks the request reviewed. The note text is not in either email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only, and only after the task is completed.
+When the physician marks an intake or a paid one-time visit **completed** in Akute (the task-update webhook), the patient gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). Submitting the intake does not send that email. Filing the intake sends only "we received your request." A prescription update does not send it. If that update already marked the request reviewed, completing the task afterward still sends the summary once. The note text is not in either email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only, and only after the task is completed.
 
 ### Sharing the note in the portal
 
