@@ -25,7 +25,7 @@ A reminder is sent only when all of these are true:
 The due date is stored on `ispry_refill_due` with no drug name. It is set in one of two ways:
 
 1. **Medication webhook.** On a medication update whose status is sent, verified, or filled, a `days_supply` value that is an integer from 1 to 365 is added to a `YYYY-MM-DD` date on the payload (`written_date`, `date_written`, `effective_date`, or `start_date`). If none of those is a date, the event time is used. The drug name, sig, and quantity are ignored and not stored. The external key is `med:<akute medication id>`.
-2. **Completed refill task.** When the physician completes an iSpry task that was filed as a member refill, and that patient has no days-supply row, the due date is the completion time plus `REFILL_INTERVAL_DAYS` (default 30, whole days from 7 to 180). The external key is `task:<akute task id>`.
+2. **Completed refill task.** When the physician completes an iSpry task that was filed as a member refill, and that patient has no days-supply row, the due date is the completion time plus `REFILL_INTERVAL_DAYS` (default 30, whole days from 7 to 180). The external key is `task:<akute task id>`. If a days-supply date arrives later and is further out, that unsent task date moves to the days-supply date so the check-in is not early.
 
 The account email comes from the review-queue row already stored for that patient, not from the webhook body. If Akute sends a medication event before any iSpry request exists for that patient, no due date is stored.
 
@@ -35,7 +35,7 @@ A failed send clears the claim so the next day's run can try yesterday's date on
 
 ## Visit summary notice
 
-When the physician marks an intake or a paid one-time visit **completed** in Akute (the task-update webhook), the patient gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). Submitting the intake does not send that email. Filing the intake sends only "we received your request." The note text is not in either email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only, and only after the task is completed.
+When the physician marks an intake or a paid one-time visit **completed** in Akute (the task-update webhook), the patient gets a PHI-free email: the visit summary is ready in the [Akute patient portal](https://portal.akutehealth.com/login) and in [My care](https://ispry.ai/member.html). Submitting the intake does not send that email. Filing the intake sends only "we received your request." A prescription update does not send it either, including when that update is what marks the request reviewed. The note text is not in either email. Member refills and visit questions still get the existing "your physician has reviewed your request" email only, and only after the task is completed.
 
 ### Sharing the note in the portal
 

@@ -219,6 +219,38 @@ test("a days-supply date is stored without the drug name", async () => {
   assert.equal(Object.hasOwn(row, "name"), false);
 });
 
+test("a later days-supply date moves an earlier unsent refill-task reminder", async () => {
+  const patches = [];
+  const fetchImpl = async (url, init = {}) => {
+    const method = init.method || "GET";
+    const u = String(url);
+    if (method === "GET" && u.includes("external_key=eq.med")) return jsonResponse([]);
+    if (method === "POST") return new Response("", { status: 201 });
+    if (method === "PATCH" && u.includes("source=eq.task_completed")) {
+      patches.push({ url: u, body: JSON.parse(init.body) });
+      return new Response(null, { status: 204 });
+    }
+    return jsonResponse([]);
+  };
+  const saved = await scheduleDaysSupply({
+    email: "patient@example.com",
+    medId: "med_abc123",
+    daysSupply: 90,
+    anchor: "2026-11-01",
+    patientId: "pat_1",
+    name: "semaglutide",
+  }, {
+    env: { SUPABASE_SERVICE_ROLE_KEY: "service-role-test", SUPABASE_URL: "https://example.supabase.co" },
+    fetchImpl,
+  });
+  assert.equal(saved.saved, true);
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].body.due_on, "2027-01-30");
+  assert.match(patches[0].url, /source=eq\.task_completed/);
+  assert.match(patches[0].url, /reminded_at=is\.null/);
+  assert.equal(JSON.stringify(patches).includes("semaglutide"), false);
+});
+
 test("opt-out clears the preference and the page does not show an email", async () => {
   const patches = [];
   const fetchImpl = async (url, init = {}) => {
@@ -249,6 +281,20 @@ test("opt-out clears the preference and the page does not show an email", async 
   assert.match(pages[0], /Check-in emails are off/);
   assert.equal(pages[0].includes("patient@example.com"), false);
   assert.equal(pages[0].includes("@"), false);
+
+  const failedPages = [];
+  const failed = {
+    statusCode: 200,
+    setHeader() {},
+    end(body) { failedPages.push(body); },
+  };
+  await handleOptOut({ method: "GET", url: "/api/refill-opt-out?token=" + TOKEN, headers: { "x-forwarded-for": "203.0.113.10" } }, failed, {
+    optOut: async () => ({ ok: false, reason: "http_500" }),
+  });
+  assert.equal(failed.statusCode, 503);
+  assert.doesNotMatch(failedPages[0], /Check-in emails are off/);
+  assert.match(failedPages[0], /still on/);
+  assert.equal(failedPages[0].includes("@"), false);
 });
 
 test("the refill cron uses the bearer secret and a daily schedule", async () => {
@@ -372,6 +418,62 @@ test("a visit summary email is sent when the visit task is completed, without th
     }
     assert.match(mailed.map((mail) => mail.subject).join("\n"), /your visit summary is ready/);
     assert.match(mailed.map((mail) => mail.text).join("\n"), /portal\.akutehealth\.com\/login/);
+  } finally {
+    globalThis.fetch = real;
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test("a prescription update does not send the visit summary before the task is completed", async () => {
+  const prev = {
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    NOTIFY_FROM: process.env.NOTIFY_FROM,
+  };
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test";
+  process.env.RESEND_API_KEY = "re_test_key";
+  process.env.NOTIFY_FROM = "iSpry <notify@ispry.ai>";
+  const real = globalThis.fetch;
+  const mailed = [];
+  const row = {
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "queued",
+    source: "stripe_visit",
+    patient_email: "patient@example.com",
+    akute_patient_id: "pat_1",
+    akute_task_id: "task_abc123",
+    submitted_at: "2026-11-20T15:00:00.000Z",
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = init.method || "GET";
+    if (u.includes("api.resend.com")) {
+      mailed.push(JSON.parse(init.body));
+      return jsonResponse({ id: "em_1" });
+    }
+    if (u.includes("ispry_task_meta") || u.includes("ispry_refill_due")) return jsonResponse([]);
+    if (u.includes("ispry_status_notices")) return new Response("", { status: 201 });
+    if (u.includes("ispry_review_queue") && method === "GET") return jsonResponse([row]);
+    if (u.includes("ispry_review_queue") && method === "PATCH") return jsonResponse([{ ...row, status: "reviewed" }]);
+    return jsonResponse([]);
+  };
+  try {
+    const out = await applyAkuteEvent({
+      resource_type: "Medications",
+      event_type: "update",
+      patient_id: "pat_1",
+      data: { id: "med_abc123", status: "sent", name: "semaglutide", days_supply: 30, written_date: "2026-11-01" },
+    }, { now: Date.parse("2026-11-28T18:00:00.000Z") });
+    assert.equal(out.rx_sent, true);
+    assert.equal(out.summary, undefined);
+    const subjects = mailed.map((mail) => mail.subject).join("\n");
+    assert.doesNotMatch(subjects, /visit summary is ready/);
+    for (const mail of mailed) {
+      for (const word of POISON) assert.equal(`${mail.subject}\n${mail.text}`.includes(word), false, word);
+    }
   } finally {
     globalThis.fetch = real;
     for (const [k, v] of Object.entries(prev)) {

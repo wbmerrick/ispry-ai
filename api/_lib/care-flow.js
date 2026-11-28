@@ -179,10 +179,10 @@ export async function notePayment({ email, patientId, kind, createIfMissing, ext
 async function finishReviewed(row, opts) {
   const sent = await mailMilestone(row, "reviewed", row.id, opts);
   if (sent.retry) return { ok: false, retry: true };
-  // Summary mail is only for a physician-completed visit task. Intake filing
-  // sends the "received" email and does not call this function.
+  // Summary mail is only when the physician marks the visit task completed.
+  // Intake filing and a prescription-sent webhook do not set opts.summary.
   let summary = null;
-  if (sendsVisitSummary(row.source)) {
+  if (opts.summary === true && sendsVisitSummary(row.source)) {
     summary = await mailMilestone(row, "summary", row.id, opts);
     if (summary.retry) return { ok: false, retry: true };
   }
@@ -222,7 +222,7 @@ export async function applyAkuteEvent(event, opts = {}) {
       await markRequest(row.id, "closed", opts);
       return { ok: true, closed: true };
     }
-    return finishReviewed(row, opts);
+    return finishReviewed(row, { ...opts, summary: true });
   }
 
   if (plan.kind === "rx_sent") {

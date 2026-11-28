@@ -247,9 +247,10 @@ export async function scheduleDaysSupply(input = {}, opts = {}) {
   if (!email || !medId || !due) return { saved: false, reason: "bad_row" };
   const key = `med:${medId}`;
   const existing = await findDueByKey(key, opts);
-  if (existing?.due_on === due) return { saved: true, duplicate: true };
   const patientId = safeAkuteId(input.patientId) || null;
-  if (existing?.id) {
+  let saved;
+  if (existing?.due_on === due) saved = { saved: true, duplicate: true };
+  else if (existing?.id) {
     const res = await rest(`ispry_refill_due?id=eq.${existing.id}`, {
       method: "PATCH",
       body: { due_on: due, reminded_at: null, akute_patient_id: patientId },
@@ -257,15 +258,33 @@ export async function scheduleDaysSupply(input = {}, opts = {}) {
       env: opts.env,
       fetchImpl: opts.fetchImpl,
     });
-    return res.ok ? { saved: true, updated: true } : { saved: false, reason: res.reason || "store" };
+    saved = res.ok ? { saved: true, updated: true } : { saved: false, reason: res.reason || "store" };
+  } else {
+    saved = await insertDue({
+      patient_email: email,
+      due_on: due,
+      source: "days_supply",
+      external_key: key,
+      akute_patient_id: patientId,
+    }, opts);
   }
-  return insertDue({
-    patient_email: email,
-    due_on: due,
-    source: "days_supply",
-    external_key: key,
-    akute_patient_id: patientId,
-  }, opts);
+  if (saved.saved) await deferTaskReminders(email, due, opts);
+  return saved;
+}
+
+/** An unsent refill-task date that is earlier than days-supply waits for that date. */
+async function deferTaskReminders(email, supplyDue, opts) {
+  if (!DATE_RE.test(String(supplyDue || ""))) return;
+  await rest(
+    `ispry_refill_due?patient_email=eq.${encodeURIComponent(email)}&source=eq.task_completed&reminded_at=is.null&due_on=lt.${supplyDue}`,
+    {
+      method: "PATCH",
+      body: { due_on: supplyDue },
+      prefer: "return=minimal",
+      env: opts.env,
+      fetchImpl: opts.fetchImpl,
+    },
+  );
 }
 
 export async function scheduleRefillFromTask(input = {}, opts = {}) {
