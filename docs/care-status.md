@@ -2,7 +2,7 @@
 
 Two server jobs, both PHI-free. Resend has no BAA, so an email is a fixed sentence plus a link to sign in at `https://ispry.ai/member.html`. It never includes a symptom, a medication name, a diagnosis, a pharmacy drug name, or the text of an Akute task.
 
-There is no Twilio client in this repo, so the physician alert is email only. The optional SMS checkbox on the intake form is consent for texts. That answer is stored only inside the Akute task. It is not an email preference, and these messages do not read it. There is no stored email opt-out. Status mail is sent to the account email.
+There is no Twilio client in this repo, so the physician alert is email only. The optional SMS checkbox on the intake form is consent for texts. That answer is stored only inside the Akute task. It is not an email preference, and these messages do not read it. Status mail has no opt-out and is sent to the account email. Check-in reminders are a separate opt-in and are documented in [`care-followup.md`](care-followup.md).
 
 ## What the patient receives
 
@@ -11,6 +11,9 @@ There is no Twilio client in this repo, so the physician alert is email only. Th
 | A member visit is filed, a member request is filed, or Stripe records a visit or linked membership payment | We received your request |
 | The physician marks the iSpry task completed in Akute | Your physician has reviewed your request |
 | Akute reports a prescription status of sent, verified, or filled | A prescription was sent to your pharmacy |
+| The physician marks an intake or a paid one-time visit completed in Akute | Your visit summary is ready in the patient portal and My care |
+
+The summary email is the visit-completed notice. It links to the Akute patient portal and to My care. Setup for sharing the note, check-in reminders, one-time visit questions, and receipts is in [`care-followup.md`](care-followup.md).
 
 A visit or membership that still has to be paid is recorded, but the review clock and the "received" email start at payment. A membership checkout that did not come from an intake (no Akute patient id on the Checkout session, and no waiting intake for that email) does not open a review row.
 
@@ -19,6 +22,8 @@ The payment receipt email is unchanged and still goes out on its own.
 ## What the physician receives
 
 `GET /api/stale-queue` runs from the Vercel cron in `vercel.json` every 15 minutes. It finds queue rows that are `queued` and older than `STALE_QUEUE_MINUTES` (default 60). One email to `NOTIFY_TO` says how many requests are waiting and the threshold in minutes. It does not name the patient.
+
+The same run escalates when a $49 card authorization expires within 24 hours and the visit is still unreviewed. That email is a count of authorizations. It does not name the patient. Each authorization is included once. See [`visit-authorization.md`](visit-authorization.md).
 
 The same row is not included again until `STALE_ALERT_WINDOW_MINUTES` has passed (default: the same value as the threshold). A failed send clears the claim so the next run can try again. A second cron overlapping the first cannot claim a row the first run already claimed.
 

@@ -119,7 +119,7 @@ test("a stale request is alerted once per escalation window", async () => {
 });
 
 test("status email copy is fixed and contains no clinical detail", async () => {
-  for (const kind of ["received", "reviewed", "rx_sent"]) {
+  for (const kind of ["received", "reviewed", "rx_sent", "summary"]) {
     const copy = statusCopy(kind);
     assert.equal(statusMailIsSafe(copy), true);
     assert.match(copy.text, /https:\/\/ispry\.ai\/member\.html/);
@@ -127,6 +127,7 @@ test("status email copy is fixed and contains no clinical detail", async () => {
       assert.equal(`${copy.subject}\n${copy.text}`.includes(word), false, word);
     }
   }
+  assert.match(statusCopy("summary").text, /https:\/\/portal\.akutehealth\.com\/login/);
   assert.equal(statusCopy("diagnosis"), null);
   assert.equal(statusEmailAllowed(undefined), true);
   assert.equal(statusEmailAllowed({ status_email: false }), false);
@@ -310,7 +311,7 @@ test("the cron route stays closed without CRON_SECRET and without the bearer tok
   });
   assert.equal(ok.status, 200);
   const okBody = await ok.json();
-  assert.deepEqual(okBody, { ok: true, alerted: 2 });
+  assert.deepEqual(okBody, { ok: true, alerted: 2, expiry_alerted: 0 });
   assert.equal(swept, 1);
   assert.equal(JSON.stringify(okBody).includes("cron-secret-value"), false);
 });

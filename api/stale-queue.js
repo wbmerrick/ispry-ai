@@ -27,7 +27,7 @@ export async function GET(request, deps = {}) {
   }
   try {
     const out = await (deps.sweep || sweepStaleQueue)({ env, now: deps.now });
-    return json({ ok: true, alerted: out.alerted || 0 });
+    return json({ ok: true, alerted: out.alerted || 0, expiry_alerted: out.expiryAlerted || 0 });
   } catch {
     console.error("stale-queue");
     return json({ error: "failed" }, 500);

@@ -3,11 +3,13 @@
 // Booleans only — never secret values, emails, or patient information.
 
 import { supabaseConfig } from "./auth-config.js";
+import { practiceIds } from "./_lib/receipt.js";
 import { turnstileConfigured } from "./_lib/turnstile.js";
 
 export function healthBody(env = process.env) {
   const { url, anon } = supabaseConfig();
   const set = (name) => Boolean(String(env[name] || "").trim());
+  const practice = practiceIds(env);
   return {
     status: "ok",
     supabase: Boolean(url && anon),
@@ -19,6 +21,8 @@ export function healthBody(env = process.env) {
     akute: set("AKUTE_API_KEY"),
     cron_secret: set("CRON_SECRET"),
     akute_webhook_secret: set("AKUTE_WEBHOOK_SECRET") || set("AKUTE_MEDICATION_WEBHOOK_SECRET"),
+    practice_tax_id: Boolean(practice.taxId),
+    practice_npi: Boolean(practice.npi),
   };
 }
 

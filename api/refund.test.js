@@ -471,7 +471,7 @@ test("the physician list does not select or return the patient email", async () 
       }]), { status: 200 });
     },
   });
-  assert.match(url, /select=id,plan,source,amount_cents,decision,refund_status,refund_id,created_at/);
+  assert.match(url, /select=id,plan,source,amount_cents,decision,refund_status,refund_id,created_at,capture_status,capture_expires_at/);
   assert.doesNotMatch(url, /email/);
   assert.equal(list.requests[0].email, undefined);
   assert.doesNotMatch(JSON.stringify(list), PHI);

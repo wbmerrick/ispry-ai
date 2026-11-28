@@ -27,6 +27,8 @@ test("health reports config presence and never a secret or an email", () => {
     AKUTE_API_KEY: process.env.AKUTE_API_KEY,
     CRON_SECRET: process.env.CRON_SECRET,
     AKUTE_WEBHOOK_SECRET: process.env.AKUTE_WEBHOOK_SECRET,
+    PRACTICE_TAX_ID: process.env.PRACTICE_TAX_ID,
+    PRACTICE_NPI: process.env.PRACTICE_NPI,
   };
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_supersecretvalue";
   process.env.STRIPE_SECRET_KEY = "sk_test_supersecretvalue";
@@ -38,6 +40,8 @@ test("health reports config presence and never a secret or an email", () => {
   process.env.AKUTE_API_KEY = "akute_secret_value";
   process.env.CRON_SECRET = "cron_secret_value";
   process.env.AKUTE_WEBHOOK_SECRET = "akute_webhook_secret_value";
+  process.env.PRACTICE_TAX_ID = "12-3456789";
+  process.env.PRACTICE_NPI = "1234567893";
   try {
     const body = healthBody();
     assert.equal(body.status, "ok");
@@ -50,6 +54,8 @@ test("health reports config presence and never a secret or an email", () => {
     assert.equal(body.akute, true);
     assert.equal(body.cron_secret, true);
     assert.equal(body.akute_webhook_secret, true);
+    assert.equal(body.practice_tax_id, true);
+    assert.equal(body.practice_npi, true);
     const raw = JSON.stringify(body);
     for (const secret of [
       "whsec_supersecretvalue",
@@ -61,6 +67,8 @@ test("health reports config presence and never a secret or an email", () => {
       "akute_secret_value",
       "cron_secret_value",
       "akute_webhook_secret_value",
+      "12-3456789",
+      "1234567893",
       supabaseConfig().anon,
     ]) {
       assert.equal(raw.includes(secret), false, secret);

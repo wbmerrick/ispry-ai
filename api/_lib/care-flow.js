@@ -14,8 +14,19 @@ import {
   safeNoticeKey,
   deliverStatus,
   planAkuteEvent,
+  runExpiryAlerts,
   runStaleAlerts,
+  sendsVisitSummary,
 } from "./care-status.js";
+import { rememberTaskKind, scheduleDaysSupply, scheduleRefillFromTask } from "./refill-reminder.js";
+import { recordOpsEvent } from "./ops-metrics.js";
+import {
+  captureAuthorizedForPatient,
+  claimExpiryAlert,
+  expirePastAuthorizations,
+  listExpiringAuthorizations,
+  releaseExpiryAlerts,
+} from "./refund.js";
 import {
   activatePayment,
   claimNotice,
@@ -107,16 +118,21 @@ export async function noteIntakeFiled({ email, patientId, taskId, awaitingPaymen
   }
 }
 
-export async function noteMemberRequest({ email, patientId, taskId } = {}, opts = {}) {
+export async function noteMemberRequest({ email, patientId, taskId, kind, source } = {}, opts = {}) {
   try {
+    const src = source === "visit_question" ? "visit_question" : "member_request";
+    const requestKind = ["refill", "followup", "question", "visit_question"].includes(kind) ? kind : "";
     const row = await insertRequest({
-      externalKey: `member:${randomUUID()}`,
-      source: "member_request",
+      externalKey: `${src === "visit_question" ? "visitq" : "member"}:${randomUUID()}`,
+      source: src,
       status: "queued",
       email,
       patientId,
       taskId,
     }, opts);
+    if (requestKind) {
+      try { await rememberTaskKind({ email, taskId, kind: requestKind }, opts); } catch { /* kind is optional */ }
+    }
     if (!row?.id) return { queued: false };
     const mailed = await mailMilestone(row, "received", row.id, opts);
     return { queued: true, mailed: Boolean(mailed.sent) };
@@ -172,8 +188,58 @@ export async function notePayment({ email, patientId, kind, createIfMissing, ext
 async function finishReviewed(row, opts) {
   const sent = await mailMilestone(row, "reviewed", row.id, opts);
   if (sent.retry) return { ok: false, retry: true };
+  // Summary mail is only when the physician marks the visit task completed.
+  // Intake filing and a prescription-sent webhook do not set opts.summary.
+  let summary = null;
+  if (opts.summary === true && sendsVisitSummary(row.source)) {
+    summary = await mailMilestone(row, "summary", row.id, opts);
+    if (summary.retry) return { ok: false, retry: true };
+  }
   if (row.status === "queued" || row.status === "awaiting_payment") await markRequest(row.id, "reviewed", opts);
-  return { ok: true, reviewed: true, mailed: Boolean(sent.sent), duplicate: Boolean(sent.duplicate) };
+  try {
+    await scheduleRefillFromTask({
+      email: row.patient_email,
+      patientId: row.akute_patient_id,
+      taskId: row.akute_task_id,
+      reviewedAt: new Date(opts.now || Date.now()).toISOString(),
+    }, opts);
+  } catch {
+    console.warn("refill task");
+  }
+  return {
+    ok: true,
+    reviewed: true,
+    mailed: Boolean(sent.sent),
+    summary: Boolean(summary?.sent),
+    duplicate: Boolean(sent.duplicate),
+  };
+}
+
+/** Charge an open authorization before the queue row is marked reviewed. A retry can still find the row. */
+export async function captureThenFinish(row, opts = {}) {
+  const captured = await (opts.captureVisit || captureAuthorizedForPatient)({
+    patientId: row?.akute_patient_id,
+    email: row?.patient_email,
+  }, opts);
+  if (captured?.retry) return { ok: false, retry: true };
+  const finished = await (opts.finish || finishReviewed)(row, opts);
+  if (finished.retry) return finished;
+  return { ...finished, capture: captured?.action || null };
+}
+
+/**
+ * The physician finished this intake before the card was authorized.
+ * Capture now; completing a later task will not see a queued row.
+ * An open unpaid intake is a newer request, so that authorization waits.
+ */
+export async function captureIfAlreadyReviewed({ email, patientId } = {}, opts = {}) {
+  const waiting = await (opts.findWaiting || findAwaitingPayment)({ email, patientId }, opts);
+  if (waiting?.id) return { matched: 0, waiting: true };
+  const now = opts.now || Date.now();
+  const since = new Date(now - PREPAY_REVIEW_MS).toISOString();
+  const early = await (opts.findEarly || findRecentReviewedIntake)({ email, patientId, since }, opts);
+  if (!early?.id) return { matched: 0 };
+  return (opts.captureVisit || captureAuthorizedForPatient)({ email, patientId }, opts);
 }
 
 export async function applyAkuteEvent(event, opts = {}) {
@@ -192,7 +258,7 @@ export async function applyAkuteEvent(event, opts = {}) {
       await markRequest(row.id, "closed", opts);
       return { ok: true, closed: true };
     }
-    return finishReviewed(row, opts);
+    return captureThenFinish(row, { ...opts, summary: true });
   }
 
   if (plan.kind === "rx_sent") {
@@ -204,6 +270,20 @@ export async function applyAkuteEvent(event, opts = {}) {
     }
     const sent = await mailMilestone(row, "rx_sent", plan.medId || row.id, opts);
     if (sent.retry) return { ok: false, retry: true };
+    if (plan.daysSupply) {
+      try {
+        await scheduleDaysSupply({
+          email: row.patient_email,
+          patientId: plan.patientId || row.akute_patient_id,
+          medId: plan.medId,
+          daysSupply: plan.daysSupply,
+          anchor: plan.anchor || "",
+          at: plan.at || now,
+        }, opts);
+      } catch {
+        console.warn("refill supply");
+      }
+    }
     return { ok: true, rx_sent: Boolean(sent.sent || sent.duplicate || sent.reason === "not_configured" || sent.reason === "opt_out") };
   }
   return { ok: true, ignored: "unhandled" };
@@ -211,17 +291,28 @@ export async function applyAkuteEvent(event, opts = {}) {
 
 export async function sweepStaleQueue(opts = {}) {
   const env = opts.env || process.env;
-  if (!notifyConfigured()) return { alerted: 0, reason: "not_configured" };
+  if (!notifyConfigured()) return { alerted: 0, expiryAlerted: 0, reason: "not_configured" };
   const now = opts.now || Date.now();
   const storeOpts = { env, fetchImpl: opts.fetchImpl };
   const rows = await listStaleRows(now, env, storeOpts);
-  return runStaleAlerts({
+  const stale = await runStaleAlerts({
     rows,
     now,
     env,
     claim: (row) => claimStaleRow(row, now, env, storeOpts),
-    notify: (copy) => notifyPhysician(copy),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
     release: (claimed) => releaseStaleRows(claimed, storeOpts),
   });
+  if (stale.alerted > 0) await recordOpsEvent("stale_alert", storeOpts);
+  const expiring = await listExpiringAuthorizations(now, storeOpts);
+  const expiry = await runExpiryAlerts({
+    rows: expiring,
+    claim: (row) => claimExpiryAlert(row, now, storeOpts),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
+    release: (claimed) => releaseExpiryAlerts(claimed, storeOpts),
+  });
+  if (expiry.alerted > 0) await recordOpsEvent("auth_expiry_alert", storeOpts);
+  await expirePastAuthorizations(now, storeOpts);
+  return { alerted: stale.alerted || 0, expiryAlerted: expiry.alerted || 0 };
 }
 

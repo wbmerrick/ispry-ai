@@ -6,7 +6,7 @@ These rules live in `api/_lib/red-flags.js`. They run on the server, on the pati
 
 ## What happens
 
-- **Emergency** — Spry stops the chat and shows 911 or 988 guidance. Handoff does not create an Akute task and does not open Stripe. The patient is told they will not be charged.
+- **Emergency** — Spry stops the chat and shows 911 or 988 guidance. Handoff does not create an Akute task and does not open Stripe. That includes no charge and no authorization hold. The patient is told they will not be charged.
 - **Urgent** — Handoff still files the visit. The Akute task priority is forced to p1, the title says URGENT RED FLAG, and the description lists the rule ids.
 - **Advisory** — Handoff files the visit at the usual priority (p1 only if the synopsis already says same-day) and lists the rule ids.
 

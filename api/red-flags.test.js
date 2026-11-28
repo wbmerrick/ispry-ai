@@ -386,9 +386,11 @@ test("handoff blocks emergencies with no charge, forces p1 for urgent, and stamp
 
   const akuteBodies = [];
   const emails = [];
+  const fetched = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     const u = String(url);
+    fetched.push(u);
     if (u.includes("/auth/v1/user")) {
       return new Response(JSON.stringify(USER), { status: 200, headers: { "Content-Type": "application/json" } });
     }
@@ -420,9 +422,11 @@ test("handoff blocks emergencies with no charge, forces p1 for urgent, and stamp
     assert.equal(emergency.body.checkout_url, undefined);
     assert.equal(akuteBodies.length, 0);
     assert.equal(emails.length, 0);
+    assert.equal(fetched.some((u) => /stripe\.com|checkout\/sessions/i.test(u)), false);
 
     akuteBodies.length = 0;
     emails.length = 0;
+    fetched.length = 0;
     const urgent = await call(handoff, {
       url: "/api/handoff",
       headers: { ...auth, "x-forwarded-for": "203.0.113.72" },
@@ -443,10 +447,11 @@ test("handoff blocks emergencies with no charge, forces p1 for urgent, and stamp
     assert.match(task.body.description, /anthropic\/claude-sonnet-4\.5/);
     assert.match(task.body.description, new RegExp(spryPromptHash()));
     assert.doesNotMatch(task.body.description, /alphaquartz|medullary/i);
-    assert.equal(emails.length, 1);
-    assert.doesNotMatch(emails[0].text, /medullary|alphaquartz|thyroid|sore throat/i);
-    assert.match(emails[0].text, /no clinical detail/i);
-    assert.match(emails[0].subject, /flagged/);
+    const flaggedMail = emails.find((m) => /flagged/.test(m.subject));
+    assert.ok(flaggedMail);
+    assert.doesNotMatch(emails.map((m) => `${m.subject}\n${m.text}`).join("\n"), /medullary|alphaquartz|thyroid|sore throat/i);
+    assert.match(flaggedMail.text, /no clinical detail/i);
+    assert.equal(fetched.some((u) => /checkout\/sessions/i.test(u)), false);
 
     akuteBodies.length = 0;
     const advisory = await call(handoff, {

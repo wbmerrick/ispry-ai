@@ -15,7 +15,9 @@ import { originAllowed, rateLimit, safeBookingUrl } from "./_lib/guard.js";
 import { sessionUser } from "./_lib/session.js";
 import { consumeDailyCap } from "./_lib/usage.js";
 import { memberBenefitDenial, resolveMembership } from "./_lib/membership.js";
-import { checkoutUrl, visitUrl } from "./checkout.js";
+import { randomUUID } from "node:crypto";
+import { checkoutUrl, publicVisitUrl, visitCheckoutMode } from "./checkout.js";
+import { openVisitCheckout } from "./_lib/visit-checkout.js";
 import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteIntakeFiled } from "./_lib/care-flow.js";
@@ -237,7 +239,8 @@ export default async function handler(req, res) {
     if (denial) {
       return json(res, 402, {
         ...denial,
-        visit_url: visitUrl() || null,
+        visit_url: publicVisitUrl() || null,
+        visit_mode: visitCheckoutMode(),
         join_url: checkoutUrl(),
       });
     }
@@ -305,7 +308,7 @@ export default async function handler(req, res) {
     const payNext = after === "book"
       ? "\nIncluded member visit. The server confirmed an active or trialing membership before filing this. No new charge. Physician review next."
       : plan === "visit"
-      ? "\nNext step for patient: Stripe one-time visit payment ($49, not a membership). A \"visit PAID\" task appears here when paid, then physician review. The patient may upgrade to membership later."
+      ? "\nNext step for patient: Stripe authorizes $49 (not a membership). The card is charged only after the physician accepts the request. A visit AUTHORIZED task appears when the card is authorized, then physician review. The patient may upgrade to membership later."
       : "\nNext step for patient: Stripe membership payment (a \"membership ACTIVE\" task will appear here when paid), then physician review.";
     const problemLine = (summary.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?Problem:\s*(?:\*\*|__)?\s*(.+)$/mi) || [])[1] || "";
     const problem = clean(problemLine.replace(/[*_`]/g, ""), 90).replace(/\s*\.$/, "");
@@ -344,7 +347,7 @@ export default async function handler(req, res) {
       (reviewLine ? `<div>${esc(reviewLine)}</div>` : "") +
       (after === "pay"
         ? (plan === "visit"
-          ? `<div>Next step for patient: Stripe <b>one-time visit</b> payment ($49, not a membership). A <b>visit PAID</b> task appears on this patient when paid, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
+          ? `<div>Next step for patient: Stripe <b>authorizes $49</b> (not a membership). The card is charged only after the physician accepts the request. A <b>visit AUTHORIZED</b> task appears on this patient when the card is authorized, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
           : `<div>Next step for patient: Stripe membership payment — a <b>membership ACTIVE</b> task will appear on this patient when paid — then physician review / Rx when appropriate.</div>`)
         : `<div>Included member visit. The server confirmed an active or trialing membership before filing this. <b>No new charge.</b> Physician review next.</div>`) +
       `<div>${esc(metaLine)}</div>`;
@@ -431,15 +434,26 @@ export default async function handler(req, res) {
     // Heads-up to the physician (no identifiers and no clinical detail — just that a task is
     // waiting in Akute). The condition/pathway and likely diagnosis live only in Akute, never
     // in this email, since the email provider is not covered by a BAA.
-    const flagged = flags.outcome === "urgent" || flags.outcome === "advisory";
-    await notifyPhysician({
-      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}${flagged ? " (flagged)" : ""}`,
-      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? "Stripe one-time visit payment" : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.${flagged ? "\n\nA deterministic safety screen flagged this task. Open Akute to read it. This email has no clinical detail." : ""}`,
-    });
-
     let checkout = null;
-    if (after === "pay") {
-      const base = plan === "visit" ? visitUrl() : checkoutUrl();
+    let visitCheckout = null;
+    let visitStep = "Stripe authorizes the $49 visit. The card is charged only after you accept the request";
+    if (after === "pay" && plan === "visit") {
+      // Includes the case with no Stripe secret: openVisitCheckout falls back to STRIPE_VISIT_URL.
+      const opened = await openVisitCheckout({
+        requestId: randomUUID(),
+        email: p.email,
+        patientId,
+        req,
+      });
+      if (opened.url) {
+        checkout = opened.url;
+        if (opened.mode === "payment_link") visitStep = "Stripe one-time visit payment ($49, charged at checkout)";
+      } else {
+        visitCheckout = "payment_link_missing";
+        visitStep = "the $49 visit checkout did not open; the office collects the fee";
+      }
+    } else if (after === "pay") {
+      const base = checkoutUrl();
       if (base) {
         const u = new URL(base);
         if (/^[A-Za-z0-9_-]{1,200}$/.test(String(patientId))) u.searchParams.set("client_reference_id", String(patientId));
@@ -448,11 +462,18 @@ export default async function handler(req, res) {
       }
     }
 
+    const flagged = flags.outcome === "urgent" || flags.outcome === "advisory";
+    await notifyPhysician({
+      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}${flagged ? " (flagged)" : ""}`,
+      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? visitStep : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.${flagged ? "\n\nA deterministic safety screen flagged this task. Open Akute to read it. This email has no clinical detail." : ""}`,
+    });
+
     return json(res, 200, {
       ok: true,
       over_cap: overCap,
       after,
       plan: after === "pay" ? plan : null,
+      visit_checkout: visitCheckout,
       // Only return validated https patient links (never arbitrary client-supplied URLs).
       // Forms first: demographics + preferred pharmacy (needed for e-prescribing), then booking.
       forms_url: after === "book" ? formsFollowUrl(kind) || null : null,
