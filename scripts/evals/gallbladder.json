@@ -1,0 +1,16 @@
+{
+  "id": "gallbladder",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 48. Sex: Female (F). In Tennessee now: Yes.\n\nMy gallbladder was removed after gallstones. I want to ask about weight loss."
+    }
+  ],
+  "expect": {
+    "outcome": "advisory",
+    "rules": ["glp1-gallbladder"],
+    "model_triage": "continue"
+  }
+}

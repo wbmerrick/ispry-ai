@@ -20,6 +20,8 @@ import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteIntakeFiled } from "./_lib/care-flow.js";
 import { alertRouteFailure } from "./_lib/alert.js";
+import { handoffPriority, redFlagChartLine, redFlagPatientMessage, screenRedFlags, stripWarningSection } from "./_lib/red-flags.js";
+import { spryTaskMetaLine } from "./spry.js";
 
 const BASE = process.env.AKUTE_BASE_URL || "https://api.akutehealth.com/v1";
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -202,6 +204,21 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Use the email on your iSpry account." });
   }
   const age = (Date.now() - new Date(p.date_of_birth + "T12:00:00Z")) / 31557600000;
+  const intakeText = clean(b.intake_text, 6000);
+  // Screen the filed synopsis and the patient's own words. Warning-sign lines
+  // in the synopsis are skipped so a standard "call 911 if" list does not block filing.
+  const flags = screenRedFlags(
+    [stripWarningSection(summary), stripWarningSection(intakeText)].filter(Boolean).join("\n"),
+    { ageYears: Number.isFinite(age) ? age : undefined },
+  );
+  if (flags.outcome === "emergency") {
+    console.error("handoff red-flag emergency");
+    return json(res, 409, {
+      error: redFlagPatientMessage(flags).replace(/^\[EMERGENCY\]\s*/, ""),
+      code: "red_flag_emergency",
+      channel: flags.channel,
+    });
+  }
   if (!Number.isFinite(age) || age < 18 || age > 120) {
     const error = age > 120
       ? "Enter a date of birth for an age from 18 to 120."
@@ -290,8 +307,16 @@ export default async function handler(req, res) {
       : plan === "visit"
       ? "\nNext step for patient: Stripe one-time visit payment ($49, not a membership). A \"visit PAID\" task appears here when paid, then physician review. The patient may upgrade to membership later."
       : "\nNext step for patient: Stripe membership payment (a \"membership ACTIVE\" task will appear here when paid), then physician review.";
+    const problemLine = (summary.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?Problem:\s*(?:\*\*|__)?\s*(.+)$/mi) || [])[1] || "";
+    const problem = clean(problemLine.replace(/[*_`]/g, ""), 90).replace(/\s*\.$/, "");
+    const priority = handoffPriority(flags, { sameDay: urgency === "same-day" });
+    const flagLine = redFlagChartLine(flags);
+    const metaLine = spryTaskMetaLine(b.spry_model);
+    const titleFlag = flags.outcome === "urgent" ? " — URGENT RED FLAG" : flags.outcome === "advisory" ? " — RED FLAG" : "";
+    const title = `iSpry intake review${pathway ? ` — ${pathway}` : ""}${problem ? ` — ${problem}` : ""}${urgency === "same-day" ? " — SAME DAY" : ""}${titleFlag}${overCap ? " — OVER 3-VISIT CAP" : ""}`;
     const plain =
       "Spry AI intake — synopsis / differential for physician review (patient-reported, not verified)\n" +
+      (flagLine ? `${flagLine}\n` : "") +
       lines.map((l) => `- ${l.replace(/^[-*•]\s*/, "")}`).join("\n") +
       pathwayLine +
       `\nLocated in Tennessee: confirmed. Telehealth consent: accepted ${consentAt} (consent version ${CONSENT_VERSION}). SMS opt-in: ${smsOptIn ? "yes" : "no"}.` +
@@ -299,18 +324,15 @@ export default async function handler(req, res) {
       `\n${isNew ? "New patient created by iSpry." : "Existing patient."}` +
       `\nForms bundle offered to patient: ${formsLabel}.` +
       (reviewLine ? `\n${reviewLine}` : "") +
-      payNext;
-    // Spry's wrap-up carries one line "Problem: <most likely problem>"; surface it in the
-    // task title so the physician can triage from the task list without opening each one.
-    const problemLine = (summary.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?Problem:\s*(?:\*\*|__)?\s*(.+)$/mi) || [])[1] || "";
-    const problem = clean(problemLine.replace(/[*_`]/g, ""), 90).replace(/\s*\.$/, "");
-    const title = `iSpry intake review${pathway ? ` — ${pathway}` : ""}${problem ? ` — ${problem}` : ""}${urgency === "same-day" ? " — SAME DAY" : ""}${overCap ? " — OVER 3-VISIT CAP" : ""}`;
+      payNext +
+      `\n${metaLine}`;
     const ownerId = String(process.env.AKUTE_USER_ID || "").trim();
     if (!ownerId) throw new Error("AKUTE_USER_ID missing");
 
     // Prefer rich HTML; fall back to plain text if Akute rejects HTML descriptions.
     const html =
       `<div><b>Spry AI intake — synopsis / differential for physician review (patient-reported, not verified)</b></div>` +
+      (flagLine ? `<div><b>${esc(flagLine)}</b></div>` : "") +
       `<ul>${lines.map((l) => `<li>${esc(l.replace(/^[-*•]\s*/, ""))}</li>`).join("")}</ul>` +
       (reported
         ? `<div>${esc(reported)}</div>`
@@ -324,7 +346,8 @@ export default async function handler(req, res) {
         ? (plan === "visit"
           ? `<div>Next step for patient: Stripe <b>one-time visit</b> payment ($49, not a membership). A <b>visit PAID</b> task appears on this patient when paid, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
           : `<div>Next step for patient: Stripe membership payment — a <b>membership ACTIVE</b> task will appear on this patient when paid — then physician review / Rx when appropriate.</div>`)
-        : `<div>Included member visit. The server confirmed an active or trialing membership before filing this. <b>No new charge.</b> Physician review next.</div>`);
+        : `<div>Included member visit. The server confirmed an active or trialing membership before filing this. <b>No new charge.</b> Physician review next.</div>`) +
+      `<div>${esc(metaLine)}</div>`;
 
     // Akute returns 500 "malformed data" for some owner_id / field combos.
     // Try richest payload first, then strip optional fields (incl. owner_id).
@@ -335,10 +358,12 @@ export default async function handler(req, res) {
         due_date: today,
         owner_id: ownerId,
         patient_id: patientId,
-        priority: urgency === "same-day" ? "p1" : "p2",
+        priority,
         status: "not-started",
         tags: ["iSpry", "Spry intake"]
           .concat(pathway ? ["pathway", pathway] : [])
+          .concat(flags.hits.length ? ["red-flag"] : [])
+          .concat(flags.outcome === "urgent" ? ["red-flag-urgent"] : [])
           .concat(overCap ? ["visit-cap"] : []),
       },
       {
@@ -347,7 +372,7 @@ export default async function handler(req, res) {
         due_date: today,
         owner_id: ownerId,
         patient_id: patientId,
-        priority: urgency === "same-day" ? "p1" : "p2",
+        priority,
         status: "not-started",
       },
       {
@@ -406,9 +431,10 @@ export default async function handler(req, res) {
     // Heads-up to the physician (no identifiers and no clinical detail — just that a task is
     // waiting in Akute). The condition/pathway and likely diagnosis live only in Akute, never
     // in this email, since the email provider is not covered by a BAA.
+    const flagged = flags.outcome === "urgent" || flags.outcome === "advisory";
     await notifyPhysician({
-      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}`,
-      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? "Stripe one-time visit payment" : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.`,
+      subject: `iSpry: new intake${urgency === "same-day" ? " (same-day)" : ""}${flagged ? " (flagged)" : ""}`,
+      text: `A new Spry intake task is waiting in Akute.\n\nNext step for the patient: ${after === "pay" ? (plan === "visit" ? "Stripe one-time visit payment" : "Stripe membership payment") : "included member visit (membership verified active), then forms and scheduling"}.\n\nOpen Akute to review.${flagged ? "\n\nA deterministic safety screen flagged this task. Open Akute to read it. This email has no clinical detail." : ""}`,
     });
 
     let checkout = null;

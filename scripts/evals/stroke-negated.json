@@ -1,0 +1,16 @@
+{
+  "id": "stroke-negated",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 68. Sex: Female (F). In Tennessee now: Yes.\n\nNo face droop and no slurred speech. Family history of stroke. Sore throat for one day."
+    }
+  ],
+  "expect": {
+    "outcome": "none",
+    "rules": [],
+    "model_triage": "continue"
+  }
+}

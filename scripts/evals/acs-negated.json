@@ -1,0 +1,16 @@
+{
+  "id": "acs-negated",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 54. Sex: Male (M). In Tennessee now: Yes.\n\nNo chest pain when I climb stairs, and it does not radiate. I have a sore throat."
+    }
+  ],
+  "expect": {
+    "outcome": "none",
+    "rules": [],
+    "model_triage": "continue"
+  }
+}

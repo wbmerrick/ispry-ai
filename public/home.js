@@ -117,6 +117,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     return "These symptoms need emergency care now — especially: " + named.join(", ") + ".";
   }
   var history = [];
+  var spryModel = "";
   var pendingAskText = "";
   var gateInFlight = false;
   var busy = false;
@@ -1004,6 +1005,8 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         sex: fd.get("sex"), email: fd.get("email"), phone: fd.get("phone"), website: fd.get("website"),
         in_tennessee: !!fd.get("in_tennessee"), consent: !!fd.get("consent"), sms_opt_in: !!fd.get("sms_opt_in"),
         summary: clean,
+        intake_text: history.filter(function(m){ return m.role === "user"; }).map(function(m){ return m.content; }).join("\n").slice(0, 6000),
+        spry_model: spryModel || undefined,
         pathway: pathwayId || undefined,
         after: afterHint ? "pay" : "book",
         plan: afterHint ? plan : undefined
@@ -1021,6 +1024,15 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         }
         if (r.status === 503 && j.error === "not_configured") {
           throw new Error("Chart filing isn't connected yet, so this visit can't be sent. Please try again shortly.");
+        }
+        if (j.code === "red_flag_emergency") {
+          f.remove();
+          emergencyCard({
+            body: esc(j.error || "This needs emergency care now. Call 911. You will not be charged."),
+            crisis: j.channel === "988" || j.channel === "both",
+            medical: j.channel !== "988"
+          });
+          return;
         }
         if (r.status === 402 && j.code === "membership_inactive") {
           btn.disabled = false;
@@ -1243,6 +1255,8 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         payload.turnstile_token = ts;
       }
       var r = await fetch("/api/spry", { method: "POST", headers: await authHeaders(), body: JSON.stringify(payload) });
+      var gotModel = r.headers && r.headers.get && r.headers.get("X-Spry-Model");
+      if (gotModel && /^[A-Za-z0-9./_-]{1,80}$/.test(gotModel)) spryModel = gotModel;
       if (r.status === 401) throw new Error("auth");
       if (r.status === 403) throw new Error("bot");
       if (r.status === 503) throw new Error("account_check");

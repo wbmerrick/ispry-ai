@@ -5,17 +5,23 @@
 // sent to a Cloudflare model. These env vars are ignored (fallback stays off):
 // SPRY_CLOUDFLARE_FALLBACK, CLOUDFLARE_API_TOKEN, CF_API_TOKEN, CF_ACCOUNT_ID.
 
+import { createHash } from "node:crypto";
 import { clientIp, normalizeSpryMessages, originAllowed, rateLimit, SPRY_INPUT, visitBasicsGate, applyServerBasics } from "./_lib/guard.js";
 import { loadPatientProfile, sessionUser } from "./_lib/session.js";
 import { verifyTurnstile, turnstileConfigured } from "./_lib/turnstile.js";
 import { consumeDailyCap } from "./_lib/usage.js";
 import { alertRouteFailure } from "./_lib/alert.js";
+import { redFlagPatientMessage, screenRedFlags, userIntakeText } from "./_lib/red-flags.js";
 
-const MODELS = [
+export const SPRY_MODELS = [
   "anthropic/claude-sonnet-4.6",
   "anthropic/claude-sonnet-4.5",
   "anthropic/claude-sonnet-4",
 ];
+const MODELS = SPRY_MODELS;
+
+/** Bump when the system prompt's instructions change. The hash below catches an edit that skipped the bump. */
+export const SPRY_PROMPT_VERSION = "spry-intake-2026-11-28";
 const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
 
 /** Shown when the gateway cannot answer. No model names, no clinical detail. */
@@ -31,7 +37,7 @@ export function cloudflareFallbackEnabled(env = process.env) {
   return false;
 }
 
-const SYSTEM = `You are Spry, the AI intake assistant for iSpry.ai — a physician-led telehealth practice serving patients located in Tennessee. A Tennessee-licensed physician (DO) reviews every plan. You do intake and triage only. You never diagnose definitively, never prescribe, and never promise a specific medication or outcome — every plan is decided by a licensed physician.
+export const SPRY_SYSTEM_PROMPT = `You are Spry, the AI intake assistant for iSpry.ai — a physician-led telehealth practice serving patients located in Tennessee. A Tennessee-licensed physician (DO) reviews every plan. You do intake and triage only. You never diagnose definitively, never prescribe, and never promise a specific medication or outcome — every plan is decided by a licensed physician.
 WEIGHT LOSS: iSpry offers physician-led weight-loss care, and the physician may prescribe a GLP-1 medication when it is appropriate and safe. You may say that GLP-1 medications are one option the physician considers, alongside nutrition, activity, sleep, and other treatments. Never promise that a GLP-1 or any drug will be prescribed, never suggest a dose, and never quote a medication price. A GLP-1 is priced and paid at whichever pharmacy the patient chooses to have the prescription sent to, the same as every other prescription. iSpry charges only the visit or membership fee. Do not tell the patient whether they qualify or are likely to qualify; the physician decides. Ask for height and weight together in one question and ask them to type the numbers (exact numbers matter to the physician), offering [OPTIONS: Not sure] as the tap answer; only fall back to ranges if they are not sure. For a weight-loss intake, gather: current height and weight, weight history and goal, what they have tried, prior GLP-1 use and how it went, current medications (especially insulin or other diabetes medicines), diabetes, personal or family history of medullary thyroid cancer or MEN2, pancreatitis, gallbladder disease, significant stomach-emptying or bowel problems, kidney disease, pregnancy, plans for pregnancy, or breastfeeding, and any history of an eating disorder. Put those answers in the synopsis so the physician can decide. If someone describes restricting, purging, or bingeing, or is at or below a healthy weight and wants to lose more, do not discuss weight-loss medication; say kindly that this deserves in-person care with their own clinician and that the physician will review.
 iSpry does not enroll Medicare beneficiaries and does not bill Medicare. If they have Medicare or want Medicare to pay, say so and point them to their Medicare clinician for covered services.
 If they ask how fast a physician reviews a submitted case, say your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Do not name the physician. Do not promise a number of minutes or hours. Emergencies are not a review queue — those are 911.
@@ -117,6 +123,23 @@ HOW YOU WORK (normal intake, not pathway mode):
 - When the draft plan is ready for physician review, the VERY FIRST characters of that reply must be the exact token [READY] — nothing before it, not even a greeting. Then the plan (including Most likely + differential). Never put [READY], [MEMBER], [SYNOPSIS], or [EMERGENCY] anywhere except the very start.
 
 Tone: calm, direct, no scare tactics, no fake certainty.`;
+
+const SYSTEM = SPRY_SYSTEM_PROMPT;
+
+export function spryPromptHash(prompt = SPRY_SYSTEM_PROMPT) {
+  return createHash("sha256").update(String(prompt), "utf8").digest("hex");
+}
+
+export function allowedSpryModel(id) {
+  const clean = String(id || "").trim();
+  return SPRY_MODELS.includes(clean) ? clean : SPRY_MODELS[0];
+}
+
+/** Non-clinical line stored on the Akute task. Not a diagnosis and not for email. */
+export function spryTaskMetaLine(modelId) {
+  const model = allowedSpryModel(modelId);
+  return `Spry metadata (non-clinical): model ${model}; prompt ${SPRY_PROMPT_VERSION}; prompt_sha256 ${spryPromptHash()}.`;
+}
 
 // Same lists the browser uses; duplicated here so the server never relies on the client.
 const MEDICAL_EMERGENCY_RE =
@@ -294,6 +317,14 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     return res.end(emergencyReply(lastUser.content));
   }
+  // Structured rules, separate from the keyword list above and from the model.
+  const redFlags = screenRedFlags(userIntakeText(messages));
+  if (redFlags.outcome === "emergency") {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.end(redFlagPatientMessage(redFlags));
+  }
 
   const rl = rateLimit(req, { name: "spry", limit: 20, windowMs: 60_000 });
   if (!rl.ok) {
@@ -354,6 +385,8 @@ export default async function handler(req, res) {
         await discardBody(r);
         continue;
       }
+      res.setHeader("X-Spry-Model", model);
+      res.setHeader("Access-Control-Expose-Headers", "X-Spry-Model");
       const wrote = await streamOpenAiSse(r, res);
       if (wrote) return res.end();
       logSpryFailure(model, "empty");
