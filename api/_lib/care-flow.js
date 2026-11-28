@@ -185,6 +185,30 @@ async function finishReviewed(row, opts) {
   return { ok: true, reviewed: true, mailed: Boolean(sent.sent), duplicate: Boolean(sent.duplicate) };
 }
 
+/** Charge an open authorization before the queue row is marked reviewed. A retry can still find the row. */
+export async function captureThenFinish(row, opts = {}) {
+  const captured = await (opts.captureVisit || captureAuthorizedForPatient)({
+    patientId: row?.akute_patient_id,
+    email: row?.patient_email,
+  }, opts);
+  if (captured?.retry) return { ok: false, retry: true };
+  const finished = await (opts.finish || finishReviewed)(row, opts);
+  if (finished.retry) return finished;
+  return { ...finished, capture: captured?.action || null };
+}
+
+/**
+ * The physician finished the intake before the card was authorized.
+ * Capture now; completing a later task will not see a queued row.
+ */
+export async function captureIfAlreadyReviewed({ email, patientId } = {}, opts = {}) {
+  const now = opts.now || Date.now();
+  const since = new Date(now - PREPAY_REVIEW_MS).toISOString();
+  const early = await (opts.findEarly || findRecentReviewedIntake)({ email, patientId, since }, opts);
+  if (!early?.id) return { matched: 0 };
+  return (opts.captureVisit || captureAuthorizedForPatient)({ email, patientId }, opts);
+}
+
 export async function applyAkuteEvent(event, opts = {}) {
   const now = opts.now || Date.now();
   const plan = planAkuteEvent(event);
@@ -201,14 +225,7 @@ export async function applyAkuteEvent(event, opts = {}) {
       await markRequest(row.id, "closed", opts);
       return { ok: true, closed: true };
     }
-    const finished = await finishReviewed(row, opts);
-    if (finished.retry) return finished;
-    const captured = await captureAuthorizedForPatient({
-      patientId: row.akute_patient_id,
-      email: row.patient_email,
-    }, opts);
-    if (captured.retry) return { ok: false, retry: true };
-    return { ...finished, capture: captured.action || null };
+    return captureThenFinish(row, opts);
   }
 
   if (plan.kind === "rx_sent") {

@@ -33,7 +33,7 @@ import { akuteConfigured, createTask, findPatientByEmail } from "./_lib/akute.js
 import { notifyPatientPayment, notifyPhysician } from "./_lib/notify.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { rememberStripeEvent, stripeEventAlreadyProcessed } from "./_lib/stripe-events.js";
-import { notePayment } from "./_lib/care-flow.js";
+import { captureIfAlreadyReviewed, notePayment } from "./_lib/care-flow.js";
 import { stripeExternalKey } from "./_lib/care-status.js";
 import { applyMembershipPatch, eventStatusAt } from "./_lib/membership.js";
 import { physicianReconcileFailureText, physicianStoreFailureText, markCaptureState, reconcileRefundedCharge, recordPaidVisit, recordRefundFailed, reviewChartLine } from "./_lib/refund.js";
@@ -472,6 +472,13 @@ async function handleEvent(event) {
         text: physicianStoreFailureText(recorded.reason),
       });
     }
+    // Before the chart task, so a capture retry does not file a second task.
+    // A finished intake has no queued row left for a later completion to capture.
+    const prepaid = await captureIfAlreadyReviewed({
+      email: plan.email,
+      patientId: safeRef(plan.patientHint),
+    });
+    if (prepaid?.retry) throw new Error("visit_capture_unavailable");
   }
   if (event?.type === "refund.failed") {
     const failed = await recordRefundFailed(event.data?.object || {});

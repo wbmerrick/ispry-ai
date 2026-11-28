@@ -6,6 +6,8 @@ import { patientPaymentCopy, patientVoidCopy } from "./_lib/notify.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { expiryAlertCopy, runExpiryAlerts } from "./_lib/care-status.js";
 import { planStripeEvent } from "./stripe-webhook.js";
+import { captureIfAlreadyReviewed, captureThenFinish } from "./_lib/care-flow.js";
+import { findByTaskId } from "./_lib/review-queue.js";
 import { handleReview } from "./review.js";
 import {
   holdState,
@@ -448,6 +450,57 @@ function call(req, deps) {
     handleReview({ url: "/api/review", method: req.method, body: req.body, headers }, res, { ...deps, sessionUser: req.sessionUser, accept: req.accept, settleDeps: req.settleDeps });
   });
 }
+
+test("a capture retry does not mark the request reviewed, and a finished intake is captured", async () => {
+  const order = [];
+  const retried = await captureThenFinish({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "reviewed",
+    patient_email: "patient@example.com",
+    akute_patient_id: "pat_1",
+  }, {
+    captureVisit: async () => { order.push("capture"); return { retry: true, action: "capture_failed" }; },
+    finish: async () => { order.push("finish"); return { ok: true }; },
+  });
+  assert.equal(retried.retry, true);
+  assert.deepEqual(order, ["capture"]);
+
+  const done = await captureThenFinish({
+    id: "11111111-1111-4111-8111-111111111111",
+    status: "queued",
+    patient_email: "patient@example.com",
+    akute_patient_id: "pat_1",
+  }, {
+    captureVisit: async () => { order.push("capture"); return { retry: false, action: "captured" }; },
+    finish: async () => { order.push("finish"); return { ok: true, reviewed: true }; },
+  });
+  assert.equal(done.capture, "captured");
+  assert.deepEqual(order, ["capture", "capture", "finish"]);
+
+  let looked = "";
+  await findByTaskId("task_abc123", {
+    env: { SUPABASE_SERVICE_ROLE_KEY: "service-role-test", SUPABASE_URL: "https://example.supabase.co" },
+    fetchImpl: async (url) => {
+      looked = String(url);
+      return new Response("[]", { status: 200 });
+    },
+  });
+  assert.match(looked, /status=in\.\(queued,awaiting_payment,reviewed\)/);
+
+  let captured = 0;
+  const prepaid = await captureIfAlreadyReviewed({ email: "patient@example.com", patientId: "pat_1" }, {
+    findEarly: async () => ({ id: "11111111-1111-4111-8111-111111111111" }),
+    captureVisit: async () => { captured += 1; return { matched: 1, action: "captured" }; },
+  });
+  assert.equal(prepaid.action, "captured");
+  assert.equal(captured, 1);
+  const waiting = await captureIfAlreadyReviewed({ email: "patient@example.com", patientId: "pat_1" }, {
+    findEarly: async () => null,
+    captureVisit: async () => { captured += 1; return { matched: 1 }; },
+  });
+  assert.equal(waiting.matched, 0);
+  assert.equal(captured, 1);
+});
 
 test("public pages say the card is authorized and keep the ineligible refund sentence", async () => {
   const root = path.join(import.meta.dirname, "..", "public");

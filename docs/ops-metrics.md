@@ -20,6 +20,6 @@ The page is `noindex` and disallowed in `robots.txt`. The same session rules as 
 | `stale_alerts_sent` | `ispry_ops_events` kind `stale_alert` (one row per email, not per request). |
 | `auth_expiry_alerts_sent` | Kind `auth_expiry_alert`. |
 
-Each query reads at most 1,000 rows. `truncated` is true when a query hit that cap.
+Each query reads at most 1,000 rows. `truncated` is true when any of those queries hit that cap, including usage and alert events.
 
 `ispry_ops_events` is created by `supabase/migrations/20261128210000_ispry_visit_authorization.sql`. Service role only. A missing usage or events table leaves those counts null and still returns the request counts when `ispry_requests` and `ispry_review_queue` are readable.

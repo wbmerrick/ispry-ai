@@ -209,7 +209,7 @@ export async function loadOpsSummary({ now = Date.now(), days = 30, env, fetchIm
     days: window,
   });
   if (!summaryIsPublic(summary)) return { ok: false, reason: "unsafe_summary" };
-  summary.truncated = queue.data.length >= 1000 || requests.data.length >= 1000;
+  summary.truncated = [queue, requests, usage, events].some((result) => result.ok && result.data.length >= 1000);
   if (!usage.ok) summary.funnel.spry_calls = null;
   if (!usage.ok) summary.funnel.handoffs = null;
   if (!events.ok) {

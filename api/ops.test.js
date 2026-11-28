@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { handleOps } from "./ops.js";
-import { quantileMinutes, summarizeOps, summaryIsPublic } from "./_lib/ops-metrics.js";
+import { loadOpsSummary, quantileMinutes, summarizeOps, summaryIsPublic } from "./_lib/ops-metrics.js";
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";
 const PHI = /patient@example\.com|sinus|uti|sore throat|semaglutide|@/;
@@ -114,6 +114,24 @@ test("ops metrics require the physician session and return counts only", async (
   assert.equal(leaked.status, 503);
   assert.equal(leaked.body.error, "store_unavailable");
   assert.doesNotMatch(JSON.stringify(leaked.body), /patient@example\.com/);
+});
+
+test("a full usage or alert query marks the summary truncated", async () => {
+  const usage = Array.from({ length: 1000 }, () => ({ day: "2026-11-20", endpoint: "spry", count: 1 }));
+  const loaded = await loadOpsSummary({
+    now: Date.parse("2026-11-28T18:00:00.000Z"),
+    days: 30,
+    env: { SUPABASE_SERVICE_ROLE_KEY: "service-role-test", SUPABASE_URL: "https://example.supabase.co" },
+    fetchImpl: async (url) => {
+      const path = String(url);
+      if (path.includes("ispry_usage_daily")) return new Response(JSON.stringify(usage), { status: 200 });
+      return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.summary.truncated, true);
+  assert.equal(loaded.summary.funnel.queued_for_review, 0);
+  assert.doesNotMatch(JSON.stringify(loaded.summary), PHI);
 });
 
 test("the metrics page is not indexed and does not render an account email", async () => {
