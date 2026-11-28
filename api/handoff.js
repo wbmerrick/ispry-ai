@@ -412,7 +412,8 @@ export default async function handler(req, res) {
     let checkout = null;
     let visitCheckout = null;
     let visitStep = "Stripe authorizes the $49 visit. The card is charged only after you accept the request";
-    if (after === "pay" && plan === "visit" && visitCheckoutMode() === "authorize") {
+    if (after === "pay" && plan === "visit") {
+      // Includes the case with no Stripe secret: openVisitCheckout falls back to STRIPE_VISIT_URL.
       const opened = await openVisitCheckout({
         requestId: randomUUID(),
         email: p.email,
@@ -421,21 +422,18 @@ export default async function handler(req, res) {
       });
       if (opened.url) {
         checkout = opened.url;
-        if (opened.fallback) visitStep = "Stripe one-time visit payment ($49, charged at checkout)";
+        if (opened.mode === "payment_link") visitStep = "Stripe one-time visit payment ($49, charged at checkout)";
       } else {
         visitCheckout = "payment_link_missing";
         visitStep = "the $49 visit checkout did not open; the office collects the fee";
       }
     } else if (after === "pay") {
-      const base = plan === "visit" ? publicVisitUrl() : checkoutUrl();
+      const base = checkoutUrl();
       if (base) {
         const u = new URL(base);
         if (/^[A-Za-z0-9_-]{1,200}$/.test(String(patientId))) u.searchParams.set("client_reference_id", String(patientId));
         u.searchParams.set("prefilled_email", p.email);
         checkout = u.href;
-      } else if (plan === "visit") {
-        visitCheckout = "payment_link_missing";
-        visitStep = "the $49 visit checkout did not open; the office collects the fee";
       }
     }
 

@@ -209,6 +209,28 @@ test("a failed authorization falls back to the payment link and alerts once", as
   assert.equal(notes.at(-1).schema, "schema_missing");
 });
 
+test("a missing Stripe secret still returns the visit Payment Link", async () => {
+  const opened = await openVisitCheckout({
+    requestId: REQ,
+    email: "patient@example.com",
+    patientId: "pat_1",
+    env: {
+      STRIPE_SECRET_KEY: "",
+      STRIPE_VISIT_URL: "https://buy.stripe.com/test_visit_49",
+      SUPABASE_SERVICE_ROLE_KEY: "",
+    },
+    alert: async () => ({ sent: true }),
+  });
+  assert.equal(opened.fallback, true);
+  assert.equal(opened.mode, "payment_link");
+  assert.equal(opened.reason, "stripe_not_configured");
+  assert.match(opened.url, /^https:\/\/buy\.stripe\.com\/test_visit_49\?/);
+  assert.match(opened.url, /client_reference_id=pat_1/);
+  const handoff = await readFile(new URL("./handoff.js", import.meta.url), "utf8");
+  assert.match(handoff, /plan === "visit"\) \{\s*\/\/ Includes the case with no Stripe secret/);
+  assert.doesNotMatch(handoff, /visitCheckoutMode\(\) === "authorize"/);
+});
+
 test("capture and void do nothing to Stripe when the capture columns are missing", async () => {
   const bodies = [];
   const recorded = await recordPaidVisit({
