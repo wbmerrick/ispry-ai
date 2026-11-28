@@ -2,7 +2,7 @@
 
 Spry answers through the Vercel AI Gateway only. Two checks sit beside that call: a deterministic red-flag screen, and a small eval set you can run when a gateway key is available.
 
-The red-flag list is **pending physician sign-off**. See `docs/red-flags.md`.
+The red-flag list was **Approved by the practice physician on 2026-11-28**. See `docs/red-flags.md`.
 
 ## What is stored on the Akute task
 

@@ -1,6 +1,6 @@
 // Deterministic red-flag screen for Spry intake and handoff.
 // This file does not call a model. The physician-facing list is docs/red-flags.md
-// (status: pending physician sign-off). Edit rules here and update that doc together.
+// (status: Approved by the practice physician on 2026-11-28). Edit rules here and update that doc together.
 //
 // Outcomes:
 //   emergency — stop the visit, show 911/988 (or the adult-only notice), no charge

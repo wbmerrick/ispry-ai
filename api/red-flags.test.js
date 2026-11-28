@@ -228,9 +228,10 @@ test("user text is screened without assistant questions that mention the same sy
   assert.equal(screenRedFlags(text).outcome, "none");
 });
 
-test("the sign-off doc lists every rule and is still pending physician sign-off", async () => {
+test("the sign-off doc lists every rule and records physician approval", async () => {
   const doc = await readFile(path.join(root, "docs", "red-flags.md"), "utf8");
-  assert.match(doc, /pending physician sign-off/i);
+  assert.match(doc, /Approved by the practice physician on 2026-11-28/);
+  assert.doesNotMatch(doc, /pending physician sign-off/i);
   for (const rule of RED_FLAG_RULES) {
     assert.match(doc, new RegExp(rule.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), rule.id);
     assert.match(doc, new RegExp(rule.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), rule.title);
@@ -519,5 +520,5 @@ test("the chat page sends the model id and shows a red-flag emergency instead of
   const quality = await readFile(path.join(root, "docs", "ai-quality.md"), "utf8");
   assert.match(quality, /eval:spry/);
   assert.match(quality, /AI_GATEWAY_API_KEY/);
-  assert.match(quality, /pending physician sign-off/i);
+  assert.match(quality, /Approved by the practice physician on 2026-11-28/);
 });

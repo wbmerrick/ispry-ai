@@ -1,8 +1,8 @@
 # Deterministic red-flag screen
 
-**Status: pending physician sign-off.**
+**Status: Approved by the practice physician on 2026-11-28.**
 
-These rules live in `api/_lib/red-flags.js`. They run on the server, on the patient's own words and on the synopsis filed at handoff. They do not call Spry and they do not depend on what the model says. A physician should confirm each rule before this status changes.
+These rules live in `api/_lib/red-flags.js`. They run on the server, on the patient's own words and on the synopsis filed at handoff. They do not call Spry and they do not depend on what the model says. The practice physician approved this list as written on 2026-11-28.
 
 ## What happens
 
