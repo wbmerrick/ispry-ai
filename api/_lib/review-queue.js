@@ -161,7 +161,7 @@ export async function findByTaskId(taskId, opts = {}) {
   const id = safeAkuteId(taskId);
   if (!id) return null;
   return newest(
-    `akute_task_id=eq.${encodeURIComponent(id)}&status=in.(queued,awaiting_payment)`,
+    `akute_task_id=eq.${encodeURIComponent(id)}&status=in.(queued,awaiting_payment,reviewed)`,
     opts,
   );
 }

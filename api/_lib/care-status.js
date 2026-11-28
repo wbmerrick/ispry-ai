@@ -77,6 +77,21 @@ export function staleCandidates(rows, now, env = process.env) {
   return (rows || []).filter((row) => isStale(row, now, env));
 }
 
+/** Escalation when a card hold ends within 24 hours and the visit is still open. */
+export function expiryAlertCopy(count) {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  const noun = n === 1 ? "authorization expires" : "authorizations expire";
+  const verb = n === 1 ? "is" : "are";
+  return {
+    subject: "iSpry: a visit authorization expires soon",
+    text: [
+      `${n} visit ${noun} within 24 hours and ${verb} still unreviewed.`,
+      "An uncaptured card hold ends about 7 days after checkout. Accept the request or mark it ineligible before the hold ends.",
+      "This email does not include a name, a contact, or a clinical detail.",
+    ].join("\n\n"),
+  };
+}
+
 export function staleAlertCopy(count, minutes) {
   const n = Math.max(0, Math.floor(Number(count) || 0));
   const m = Math.max(1, Math.floor(Number(minutes) || DEFAULT_STALE_MINUTES));
@@ -327,6 +342,35 @@ export async function runStaleAlerts({ rows, now, env, claim, notify, release })
   if (!claimed.length) return { alerted: 0, claimed: 0 };
   const copy = staleAlertCopy(claimed.length, staleMinutes(env));
   if (!staleMailIsSafe(copy)) {
+    if (release) await release(claimed);
+    return { alerted: 0, claimed: claimed.length, failed: true, reason: "unsafe_copy" };
+  }
+  let result;
+  try {
+    result = await notify(copy);
+  } catch {
+    result = { sent: false, reason: "error" };
+  }
+  if (!result?.sent) {
+    if (release) await release(claimed);
+    return { alerted: 0, claimed: claimed.length, failed: true, reason: result?.reason || "error" };
+  }
+  return { alerted: claimed.length, copy };
+}
+
+/**
+ * One physician email for visit authorizations inside the 24-hour window.
+ * A failed send releases the claims. The copy is a count only.
+ */
+export async function runExpiryAlerts({ rows, claim, notify, release }) {
+  const due = Array.isArray(rows) ? rows : [];
+  const claimed = [];
+  for (const row of due) {
+    if (await claim(row)) claimed.push(row);
+  }
+  if (!claimed.length) return { alerted: 0, claimed: 0 };
+  const copy = expiryAlertCopy(claimed.length);
+  if (!staleMailIsSafe(copy) || /@/.test(`${copy.subject}\n${copy.text}`)) {
     if (release) await release(claimed);
     return { alerted: 0, claimed: claimed.length, failed: true, reason: "unsafe_copy" };
   }

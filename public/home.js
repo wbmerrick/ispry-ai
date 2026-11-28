@@ -35,8 +35,15 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     var section = el && el.closest ? el.closest("section") : null;
     return section ? (section.id || "nav") : "nav";
   }
-  function rememberCheckout(plan){
-    try { sessionStorage.setItem(CHECKOUT_PLAN_KEY, plan === "visit" ? "visit" : "membership"); } catch (e) {}
+  function rememberCheckout(plan, checkoutUrl){
+    try {
+      sessionStorage.setItem(CHECKOUT_PLAN_KEY, plan === "visit" ? "visit" : "membership");
+      if (plan === "visit") {
+        var host = "";
+        try { host = new URL(checkoutUrl || "").hostname; } catch (e) {}
+        sessionStorage.setItem("ispry_visit_hold", host === "buy.stripe.com" ? "paid" : "authorized");
+      }
+    } catch (e) {}
   }
   function rememberOffer(plan){
     try {
@@ -48,7 +55,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   function track(name, props){
     try { if (window.va) window.va("event", { name: name, data: props || {} }); } catch (e) {}
   }
-  var VISIT_HINT = "You're starting a $49 one-time visit. Create or sign in to your account, then describe the one problem. Telehealth consent comes before payment. You can upgrade to membership later.";
+  var VISIT_HINT = "You're starting a $49 one-time visit. Create or sign in to your account, then describe the one problem. Telehealth consent comes before payment. Your card is authorized for $49, and iSpry charges it only after your physician accepts the request. You can upgrade to membership later.";
   var MEMBER_HINT = "You're starting a $100/month membership. Create or sign in, tell Spry what's going on, and confirm telehealth consent. Payment opens only after that.";
   document.addEventListener("click", function(e){
     var direct = e.target.closest(".js-join-direct");
@@ -233,17 +240,20 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (p) PORTAL_URL = p;
       var visit = stripeHosted(data.visit_url);
       VISIT_URL = visit || "";
+      var mode = data.visit_mode === "authorize" || data.visit_mode === "payment_link" ? data.visit_mode : (VISIT_URL ? "payment_link" : "unconfigured");
       applyJoinLinks();
-      // Reflect live Stripe visit wiring on pricing CTAs / notes
+      // The Payment Link fallback is the only visit URL that charges immediately.
       document.querySelectorAll(".js-visit").forEach(function(a){
-        if (VISIT_URL) {
+        if (mode === "payment_link" && VISIT_URL) {
           a.setAttribute("href", VISIT_URL);
           if (a.classList.contains("btn")) a.textContent = "Start a $49 visit";
         }
       });
       document.querySelectorAll("[data-visit-note]").forEach(function(el){
-        if (VISIT_URL) {
-          el.textContent = "Secure checkout by Stripe. The $49 fee is for this visit only.";
+        if (mode === "authorize") {
+          el.textContent = "Your card is authorized for $49. iSpry charges it only after your physician accepts the request.";
+        } else if (mode === "payment_link" && VISIT_URL) {
+          el.textContent = "Secure checkout by Stripe. The $49 fee is charged at checkout for this visit only.";
         } else {
           el.textContent = "Visit checkout is not connected yet — Start a $49 visit opens Ask Spry and the office collects the fee.";
         }
@@ -260,9 +270,12 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     if (!params.has("welcome")) return;
     var flag = params.get("welcome");
     var plan = "";
+    var hold = "";
     try {
       plan = sessionStorage.getItem(CHECKOUT_PLAN_KEY) || "";
+      hold = sessionStorage.getItem("ispry_visit_hold") || "";
       sessionStorage.removeItem(CHECKOUT_PLAN_KEY);
+      sessionStorage.removeItem("ispry_visit_hold");
     } catch (e) {}
     params.delete("welcome");
     var next = location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash;
@@ -272,8 +285,11 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     if (!known || (plan !== "visit" && plan !== "membership")) return;
     var el = document.getElementById("welcome");
     if (!el) return;
-    if (plan === "visit") {
+    if (plan === "visit" && hold === "paid") {
       el.innerHTML = "Payment received for your one-time visit. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout. <a class=\"js-join-direct\" href=\"" +
+        esc(CHECKOUT_URL) + "\">Upgrade to membership</a> any time for up to 3 visits a month.";
+    } else if (plan === "visit") {
+      el.innerHTML = "Your card is authorized for this $49 visit. iSpry charges it only after your physician accepts the request. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. <a class=\"js-join-direct\" href=\"" +
         esc(CHECKOUT_URL) + "\">Upgrade to membership</a> any time for up to 3 visits a month.";
     } else {
       el.innerHTML = "Payment received. Your membership checkout is complete. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout.";
@@ -916,7 +932,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       } else {
         if (p) p.textContent = knownOff
           ? "Your membership isn't active, so this visit isn't included. Pay $49 for this visit, or resubscribe for $100 a month. Payment opens after this chart step."
-          : "Next we file a summary of what you told Spry to your physician's chart, then you pay securely. A one-time visit is $49 for this problem. Membership is $100 a month for up to 3 visits.";
+          : "Next we file a summary of what you told Spry to your physician's chart, then checkout authorizes your card. A one-time visit is $49 for this problem, charged only after your physician accepts the request. Membership is $100 a month for up to 3 visits.";
         track("paywall_shown", {});
         var visitBtn = document.createElement("button");
         visitBtn.className = "btn";
@@ -1072,19 +1088,23 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         // Prefer forms (demographics + pharmacy) as the first follow-through; fall back to booking.
         var primary = forms || book;
         var hintPay = stripeHosted(j.checkout_url) || (afterHint && plan !== "visit" ? pathwaySignupUrl() : "");
+        var authorizing = plan === "visit" && hintPay.indexOf("buy.stripe.com") === -1;
         var overCap = j.over_cap
           ? 'Note: you\'ve reached this month\'s 3-visit limit, so our office will contact you about timing. '
           : '';
         if (afterHint && hintPay) {
           if (window.IspryAccount) window.IspryAccount.setPendingPathway(null);
-          rememberCheckout(plan);
+          rememberCheckout(plan, hintPay);
           done.innerHTML = '<p><strong style="color:var(--tx)">Filed to your chart.</strong> ' +
             overCap +
             (plan === "visit"
-              ? "Opening secure checkout for your $49 visit…"
+              ? (authorizing
+                ? "Opening secure checkout to authorize your $49 visit. iSpry charges it only after your physician accepts the request."
+                : "Opening secure checkout for your $49 visit…")
               : "Opening secure checkout for membership payment…") +
             '</p>' +
-            '<a class="btn" href="' + esc(hintPay) + '" rel="noopener">Continue to payment</a>';
+            '<a class="btn" href="' + esc(hintPay) + '" rel="noopener">' +
+            (authorizing ? "Continue to authorize $49" : "Continue to payment") + "</a>";
           f.replaceWith(done); scrollDown();
           var skipAuto = false;
           try {
@@ -1099,6 +1119,13 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
               window.location.replace(hintPay);
             }, 1200);
           }
+        } else if (afterHint && plan === "visit" && j.visit_checkout === "authorize_unavailable") {
+          if (window.IspryAccount) window.IspryAccount.setPendingPathway(null);
+          done.innerHTML = '<p><strong style="color:var(--tx)">Filed to your chart.</strong> ' +
+            overCap +
+            'Card authorization did not open. Please try again, or call (731) 415-0724. You are not charged until your physician accepts the request.</p>' +
+            '<a class="btn js-join-direct" href="' + esc(CHECKOUT_URL) + '">Upgrade to membership · $100/month</a>';
+          f.replaceWith(done); scrollDown();
         } else if (afterHint && plan === "visit") {
           if (window.IspryAccount) window.IspryAccount.setPendingPathway(null);
           done.innerHTML = '<p><strong style="color:var(--tx)">Filed to your chart.</strong> ' +
