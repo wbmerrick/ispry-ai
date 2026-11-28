@@ -14,10 +14,19 @@ import {
   safeNoticeKey,
   deliverStatus,
   planAkuteEvent,
+  runExpiryAlerts,
   runStaleAlerts,
   sendsVisitSummary,
 } from "./care-status.js";
 import { rememberTaskKind, scheduleDaysSupply, scheduleRefillFromTask } from "./refill-reminder.js";
+import { recordOpsEvent } from "./ops-metrics.js";
+import {
+  captureAuthorizedForPatient,
+  claimExpiryAlert,
+  expirePastAuthorizations,
+  listExpiringAuthorizations,
+  releaseExpiryAlerts,
+} from "./refund.js";
 import {
   activatePayment,
   claimNotice,
@@ -206,6 +215,33 @@ async function finishReviewed(row, opts) {
   };
 }
 
+/** Charge an open authorization before the queue row is marked reviewed. A retry can still find the row. */
+export async function captureThenFinish(row, opts = {}) {
+  const captured = await (opts.captureVisit || captureAuthorizedForPatient)({
+    patientId: row?.akute_patient_id,
+    email: row?.patient_email,
+  }, opts);
+  if (captured?.retry) return { ok: false, retry: true };
+  const finished = await (opts.finish || finishReviewed)(row, opts);
+  if (finished.retry) return finished;
+  return { ...finished, capture: captured?.action || null };
+}
+
+/**
+ * The physician finished this intake before the card was authorized.
+ * Capture now; completing a later task will not see a queued row.
+ * An open unpaid intake is a newer request, so that authorization waits.
+ */
+export async function captureIfAlreadyReviewed({ email, patientId } = {}, opts = {}) {
+  const waiting = await (opts.findWaiting || findAwaitingPayment)({ email, patientId }, opts);
+  if (waiting?.id) return { matched: 0, waiting: true };
+  const now = opts.now || Date.now();
+  const since = new Date(now - PREPAY_REVIEW_MS).toISOString();
+  const early = await (opts.findEarly || findRecentReviewedIntake)({ email, patientId, since }, opts);
+  if (!early?.id) return { matched: 0 };
+  return (opts.captureVisit || captureAuthorizedForPatient)({ email, patientId }, opts);
+}
+
 export async function applyAkuteEvent(event, opts = {}) {
   const now = opts.now || Date.now();
   const plan = planAkuteEvent(event);
@@ -213,8 +249,7 @@ export async function applyAkuteEvent(event, opts = {}) {
   if (plan.kind === "rx_sent" && !rxEventIsFresh(plan.at, now)) return { ok: true, ignored: "rx_stale" };
 
   if (plan.kind === "reviewed" || plan.kind === "closed") {
-    const lookup = plan.kind === "reviewed" ? { ...opts, includeReviewed: true } : opts;
-    let row = await findByTaskId(plan.taskId, lookup);
+    let row = await findByTaskId(plan.taskId, opts);
     if (!row && plan.patientId) {
       row = await findSoleQueued(plan.patientId, new Date(now - REQUEST_LOOKBACK_MS).toISOString(), opts);
     }
@@ -223,7 +258,7 @@ export async function applyAkuteEvent(event, opts = {}) {
       await markRequest(row.id, "closed", opts);
       return { ok: true, closed: true };
     }
-    return finishReviewed(row, { ...opts, summary: true });
+    return captureThenFinish(row, { ...opts, summary: true });
   }
 
   if (plan.kind === "rx_sent") {
@@ -256,17 +291,28 @@ export async function applyAkuteEvent(event, opts = {}) {
 
 export async function sweepStaleQueue(opts = {}) {
   const env = opts.env || process.env;
-  if (!notifyConfigured()) return { alerted: 0, reason: "not_configured" };
+  if (!notifyConfigured()) return { alerted: 0, expiryAlerted: 0, reason: "not_configured" };
   const now = opts.now || Date.now();
   const storeOpts = { env, fetchImpl: opts.fetchImpl };
   const rows = await listStaleRows(now, env, storeOpts);
-  return runStaleAlerts({
+  const stale = await runStaleAlerts({
     rows,
     now,
     env,
     claim: (row) => claimStaleRow(row, now, env, storeOpts),
-    notify: (copy) => notifyPhysician(copy),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
     release: (claimed) => releaseStaleRows(claimed, storeOpts),
   });
+  if (stale.alerted > 0) await recordOpsEvent("stale_alert", storeOpts);
+  const expiring = await listExpiringAuthorizations(now, storeOpts);
+  const expiry = await runExpiryAlerts({
+    rows: expiring,
+    claim: (row) => claimExpiryAlert(row, now, storeOpts),
+    notify: (copy) => (opts.notify || notifyPhysician)(copy),
+    release: (claimed) => releaseExpiryAlerts(claimed, storeOpts),
+  });
+  if (expiry.alerted > 0) await recordOpsEvent("auth_expiry_alert", storeOpts);
+  await expirePastAuthorizations(now, storeOpts);
+  return { alerted: stale.alerted || 0, expiryAlerted: expiry.alerted || 0 };
 }
 

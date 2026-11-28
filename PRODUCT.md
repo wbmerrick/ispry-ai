@@ -36,7 +36,7 @@ Physician-led rural/West Tennessee telehealth with AI that prepares the case and
 
 - Live: https://ispry.ai
 - A Tennessee-licensed physician (DO) · (731) 415-0724
-- Stripe membership + one-time visit Payment Links live via `/api/checkout` (`visit_url` + `signup_url`)
+- Stripe membership Payment Link via `/api/checkout`. The $49 visit authorizes the card and captures it when the physician accepts (`docs/visit-authorization.md`). Physician counts are at `/ops.html` (`docs/ops-metrics.md`).
 - Akute handoff configured (`/api/handoff?check=1`)
 - Supabase Auth + Resend SMTP confirmed for account email
 

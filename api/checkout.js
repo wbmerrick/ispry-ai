@@ -5,6 +5,7 @@
 
 import { originAllowed, rateLimit, safeStripeUrl } from "./_lib/guard.js";
 import { alertRouteFailure } from "./_lib/alert.js";
+import { visitUsesPaymentLink } from "./_lib/visit-checkout.js";
 
 export const DEFAULT_CHECKOUT = "https://buy.stripe.com/4gM7sNehu4CUcef1PL7Zu01";
 export const DEFAULT_PORTAL = "https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00";
@@ -15,9 +16,25 @@ export function checkoutUrl() {
 export function portalUrl() {
   return safeStripeUrl(process.env.STRIPE_PORTAL_URL || "") || DEFAULT_PORTAL;
 }
-/** One-time $49 visit. Empty until STRIPE_VISIT_URL is a Stripe-hosted Payment Link. */
-export function visitUrl() {
-  return safeStripeUrl(process.env.STRIPE_VISIT_URL || "") || "";
+/** One-time $49 Payment Link. Used only when STRIPE_VISIT_USE_PAYMENT_LINK is on. */
+export function visitUrl(env = process.env) {
+  return safeStripeUrl(env.STRIPE_VISIT_URL || "") || "";
+}
+
+/**
+ * authorize: Checkout Session, capture_method=manual (the default).
+ * payment_link: the old immediate-capture Payment Link.
+ * unconfigured: neither a secret key nor a flagged Payment Link is available.
+ */
+export function visitCheckoutMode(env = process.env) {
+  if (visitUsesPaymentLink(env)) return visitUrl(env) ? "payment_link" : "unconfigured";
+  if (String(env.STRIPE_SECRET_KEY || "").trim()) return "authorize";
+  return "unconfigured";
+}
+
+/** Public visit URL. Empty unless the Payment Link fallback flag is on. */
+export function publicVisitUrl(env = process.env) {
+  return visitCheckoutMode(env) === "payment_link" ? visitUrl(env) : "";
 }
 
 function json(res, code, obj) {
@@ -33,12 +50,14 @@ export default async function handler(req, res) {
     if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
     const limit = rateLimit(req, { name: "checkout", limit: 60, windowMs: 60_000 });
     if (!limit.ok) return json(res, 429, { error: "rate" });
-    const visit = visitUrl();
+    const mode = visitCheckoutMode();
+    const visit = publicVisitUrl();
     return json(res, 200, {
       configured: true,
       processor: "stripe",
       signup_url: checkoutUrl(),
       portal_url: portalUrl(),
+      visit_mode: mode,
       visit_url: visit || null,
       visit_price_usd: 49,
     });

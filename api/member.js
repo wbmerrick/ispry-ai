@@ -20,7 +20,7 @@ import { displayMembership, memberBenefitDenial, resolveMembership, summarizeSub
 import { verifyTurnstile } from "./_lib/turnstile.js";
 import { followupDays, loadVisitQuestion, visitQuestionDecision } from "./_lib/visit-question.js";
 import { refillPrefFor, setRefillOptIn } from "./_lib/refill-reminder.js";
-import { checkoutUrl, portalUrl, visitUrl } from "./checkout.js";
+import { checkoutUrl, portalUrl, publicVisitUrl, visitCheckoutMode } from "./checkout.js";
 import { bookingFollowUrl, formsFollowUrl, FORMS_BUNDLES } from "./handoff.js";
 
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -129,7 +129,8 @@ export default async function handler(req, res) {
       links: {
         portal_url: portalUrl(),
         join_url: checkoutUrl(),
-        visit_url: visitUrl() || null,
+        visit_url: publicVisitUrl() || null,
+        visit_mode: visitCheckoutMode(),
         forms_url: formsFollowUrl(formsKind) || null,
         forms_kind: formsKind || null,
         booking_url: bookingFollowUrl() || null,
@@ -161,6 +162,7 @@ export default async function handler(req, res) {
   const denial = memberBenefitDenial(access);
   let visitQuestion = false;
   if (denial) {
+    const visitOffer = { visit_url: publicVisitUrl() || null, visit_mode: visitCheckoutMode() };
     const window = kind === "question" ? await loadVisitQuestion(user.email) : { open: false, reason: "no_visit" };
     const gate = visitQuestionDecision({ benefits: false, kind, window, turnstile: { ok: true } });
     if (!gate.allow) {
@@ -169,19 +171,19 @@ export default async function handler(req, res) {
           code: "question_window_closed",
           error: VISIT_QUESTION_CLOSED,
           until: gate.until,
-          visit_url: visitUrl() || null,
+          ...visitOffer,
         });
       }
       if (gate.code === "visit_refunded" || gate.code === "visit_ineligible") {
         return json(res, 402, {
           code: gate.code,
           error: gate.code === "visit_refunded" ? VISIT_REFUNDED : VISIT_INELIGIBLE,
-          visit_url: visitUrl() || null,
+          ...visitOffer,
         });
       }
       return json(res, 402, {
         ...denial,
-        visit_url: visitUrl() || null,
+        ...visitOffer,
         join_url: checkoutUrl(),
       });
     }

@@ -311,7 +311,7 @@ test("the cron route stays closed without CRON_SECRET and without the bearer tok
   });
   assert.equal(ok.status, 200);
   const okBody = await ok.json();
-  assert.deepEqual(okBody, { ok: true, alerted: 2 });
+  assert.deepEqual(okBody, { ok: true, alerted: 2, expiry_alerted: 0 });
   assert.equal(swept, 1);
   assert.equal(JSON.stringify(okBody).includes("cron-secret-value"), false);
 });

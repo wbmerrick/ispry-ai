@@ -33,10 +33,11 @@ import { akuteConfigured, createTask, findPatientByEmail } from "./_lib/akute.js
 import { notifyPatientPayment, notifyPhysician } from "./_lib/notify.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { rememberStripeEvent, stripeEventAlreadyProcessed } from "./_lib/stripe-events.js";
-import { notePayment } from "./_lib/care-flow.js";
+import { captureIfAlreadyReviewed, notePayment } from "./_lib/care-flow.js";
 import { stripeExternalKey } from "./_lib/care-status.js";
 import { applyMembershipPatch, eventStatusAt } from "./_lib/membership.js";
-import { physicianReconcileFailureText, physicianStoreFailureText, reconcileRefundedCharge, recordPaidVisit, recordRefundFailed, reviewChartLine } from "./_lib/refund.js";
+import { physicianReconcileFailureText, physicianStoreFailureText, markCaptureState, reconcileRefundedCharge, recordPaidVisit, recordRefundFailed, reviewChartLine } from "./_lib/refund.js";
+import { sessionIsAuthorizationHold } from "./_lib/visit-checkout.js";
 
 const TOLERANCE_SEC = 300;
 const STRIPE_API = "https://api.stripe.com/v1";
@@ -190,18 +191,37 @@ export function planStripeEvent(event, extra = {}) {
         const ref = safeRef(patientHint);
         const write = ref ? customerWrite(obj.customer, { "metadata[akute_patient_id]": ref, "metadata[ispry_plan]": "visit" }) : null;
         if (write) writes.push(write);
-        title = "iSpry one-time visit PAID — not a membership";
-        tags = ["iSpry", "visit", "stripe", "paid"];
-        if (email) patientMail = { to: email, plan: "visit", amount: money(obj.amount_total, obj.currency) };
+        const authorized = sessionIsAuthorizationHold(obj);
+        title = authorized
+          ? "iSpry one-time visit AUTHORIZED — not captured, not a membership"
+          : "iSpry one-time visit PAID — not a membership";
+        tags = ["iSpry", "visit", "stripe", authorized ? "authorized" : "paid"];
+        if (email) {
+          patientMail = {
+            to: email,
+            plan: "visit",
+            stage: authorized ? "authorized" : "paid",
+            amount: money(obj.amount_total, obj.currency),
+          };
+        }
         review = { kind: "visit", createIfMissing: true };
-        lines = [
-          "One-time visit payment received through Stripe Checkout. This is not a membership.",
-          `Amount: ${money(obj.amount_total, obj.currency)} once.`,
-          `Stripe customer: ${obj.customer || "n/a"}.`,
-          `Email on payment: ${email || "n/a"}.`,
-          "Next step: physician review of the Spry intake task on this patient; send Rx when appropriate.",
-          "The patient may upgrade to membership later. Do not mark them as an active member from this payment.",
-        ];
+        lines = authorized
+          ? [
+            "One-time visit card authorized through Stripe Checkout. The card is not charged yet. This is not a membership.",
+            `Authorization: ${money(obj.amount_total, obj.currency)}.`,
+            `Stripe customer: ${obj.customer || "n/a"}.`,
+            `Email on payment: ${email || "n/a"}.`,
+            "Charge the card only after this request is accepted. If it is ineligible, release the authorization instead of refunding.",
+            "The patient may upgrade to membership later. Do not mark them as an active member from this authorization.",
+          ]
+          : [
+            "One-time visit payment received through Stripe Checkout. This is not a membership.",
+            `Amount: ${money(obj.amount_total, obj.currency)} once.`,
+            `Stripe customer: ${obj.customer || "n/a"}.`,
+            `Email on payment: ${email || "n/a"}.`,
+            "Next step: physician review of the Spry intake task on this patient; send Rx when appropriate.",
+            "The patient may upgrade to membership later. Do not mark them as an active member from this payment.",
+          ];
         break;
       }
       if (obj.mode !== "subscription") return { skipped: "not_subscription" };
@@ -356,6 +376,19 @@ export function planStripeEvent(event, extra = {}) {
       ];
       break;
     }
+    case "payment_intent.succeeded":
+    case "payment_intent.canceled": {
+      if (obj.metadata?.ispry_plan !== "visit") return { skipped: "not_visit_authorization" };
+      const pi = safeRef(obj.id);
+      if (!pi.startsWith("pi_")) return { skipped: "bad_payment_intent" };
+      return {
+        silent: true,
+        capture: {
+          paymentIntent: pi,
+          status: event.type === "payment_intent.succeeded" ? "captured" : "canceled",
+        },
+      };
+    }
     case "invoice.paid": {
       const subId = String(invoiceSubscriptionId(obj) || "");
       if (!subId) return { skipped: "not_subscription_invoice" };
@@ -414,8 +447,16 @@ async function handleEvent(event) {
     // six-hour cache with an older status.
     await applyMembershipPatch({ ...plan.membership, status_at: eventStatusAt(event?.created) });
   }
+  if (plan.capture) {
+    const saved = await markCaptureState(plan.capture);
+    if (saved.retry) throw new Error("capture_state_unavailable");
+  }
   if (plan.skipped || plan.silent) {
-    return { skipped: plan.skipped || "membership_status", membership: Boolean(plan.membership) };
+    return {
+      skipped: plan.skipped || (plan.capture ? "capture_state" : "membership_status"),
+      membership: Boolean(plan.membership),
+      capture: Boolean(plan.capture),
+    };
   }
   // Record a paid visit before the chart task so a store outage retries with
   // Stripe and does not leave a task that has no refund row. A 5xx throws.
@@ -431,6 +472,13 @@ async function handleEvent(event) {
         text: physicianStoreFailureText(recorded.reason),
       });
     }
+    // Before the chart task, so a capture retry does not file a second task.
+    // A finished intake has no queued row left for a later completion to capture.
+    const prepaid = await captureIfAlreadyReviewed({
+      email: plan.email,
+      patientId: safeRef(plan.patientHint),
+    });
+    if (prepaid?.retry) throw new Error("visit_capture_unavailable");
   }
   if (event?.type === "refund.failed") {
     const failed = await recordRefundFailed(event.data?.object || {});

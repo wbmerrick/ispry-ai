@@ -1,6 +1,8 @@
-// Physician review action: mark one recorded visit ineligible.
-// POST { id, decision: "ineligible" } refunds a $49 visit or flags a membership
-// visit. GET lists recent rows without the patient email. Only a confirmed
+// Physician review action.
+// POST { id, decision: "accepted" } captures an authorized $49 visit.
+// POST { id, decision: "ineligible" } releases an uncaptured hold, or refunds
+// a visit that was already captured, or flags a membership visit.
+// GET lists recent rows without the patient email. Only a confirmed
 // physician or admin session can call it. Patients cannot.
 
 import { originAllowed, rateLimit } from "./_lib/guard.js";
@@ -11,6 +13,7 @@ import {
   listRequests,
   realSettleDeps,
   safeRequestId,
+  settleAccepted,
   settleIneligible,
 } from "./_lib/refund.js";
 
@@ -27,6 +30,7 @@ function publicResult(result) {
     action: result.action || null,
     refund_status: result.refund_status || null,
     refund_id: result.refund_id || null,
+    capture_status: result.capture_status || null,
   };
   if (result.error) out.error = result.error;
   if (typeof result.email_sent === "boolean") out.email_sent = result.email_sent;
@@ -73,9 +77,14 @@ export async function handleReview(req, res, deps = {}) {
     }
     if (!body || typeof body !== "object") return json(res, 400, { error: "bad_request" });
     const id = safeRequestId(body.id);
-    if (!id || body.decision !== "ineligible") return json(res, 400, { error: "bad_request" });
+    if (!id || (body.decision !== "ineligible" && body.decision !== "accepted")) {
+      return json(res, 400, { error: "bad_request" });
+    }
 
-    const result = await (deps.settle || settleIneligible)(id, user, deps.settleDeps || realSettleDeps(deps));
+    const settleDeps = deps.settleDeps || realSettleDeps(deps);
+    const result = body.decision === "accepted"
+      ? await (deps.accept || settleAccepted)(id, user, settleDeps)
+      : await (deps.settle || settleIneligible)(id, user, settleDeps);
     return json(res, result.status || (result.ok ? 200 : 502), publicResult(result));
   } catch (e) {
     console.error("review:", String(e?.message || e).slice(0, 200));

@@ -160,11 +160,8 @@ export async function activatePayment(id, externalKey, opts = {}) {
 export async function findByTaskId(taskId, opts = {}) {
   const id = safeAkuteId(taskId);
   if (!id) return null;
-  const statuses = opts.includeReviewed
-    ? "queued,awaiting_payment,reviewed"
-    : "queued,awaiting_payment";
   return newest(
-    `akute_task_id=eq.${encodeURIComponent(id)}&status=in.(${statuses})`,
+    `akute_task_id=eq.${encodeURIComponent(id)}&status=in.(queued,awaiting_payment,reviewed)`,
     opts,
   );
 }

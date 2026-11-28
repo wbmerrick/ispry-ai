@@ -79,14 +79,14 @@
       text("mMemSub", "Your last payment did not go through, so member visits aren't included. Update your card, pay $49 for a visit, or resubscribe.");
       if (portal) actions.appendChild(action("Update card", portal, false));
       var dueVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
-      actions.appendChild(action(dueVisit ? "Pay $49 for a visit" : "Start a $49 visit", dueVisit || "/#ask", true));
+      actions.appendChild(action(dueVisit ? "Pay $49 for a visit" : "Start a $49 visit", dueVisit || "/?offer=visit#ask", true));
       if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
     } else if (m.status === "inactive") {
       status.textContent = "Not active";
       status.classList.add("warn");
       text("mMemSub", "Your membership isn't active. A visit is $49, or you can resubscribe for $100 a month.");
       var offVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
-      actions.appendChild(action(offVisit ? "Pay $49 for a visit" : "Start a $49 visit", offVisit || "/#ask", false));
+      actions.appendChild(action(offVisit ? "Pay $49 for a visit" : "Start a $49 visit", offVisit || "/?offer=visit#ask", false));
       if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
     } else if (m.status === "none") {
       status.textContent = "Not a member";
@@ -114,18 +114,20 @@
     box.textContent = "";
     var visit = links && httpsUrl(links.visit_url, STRIPE_HOSTS);
     var join = links && httpsUrl(links.join_url, STRIPE_HOSTS);
-    box.appendChild(action(visit ? "Pay $49 for a visit" : "Start a $49 visit", visit || "/#ask", false));
+    box.appendChild(action(visit ? "Pay $49 for a visit" : "Start a $49 visit", visit || "/?offer=visit#ask", false));
     if (join) box.appendChild(action("Resubscribe · $100/month", join, true));
     show($("mInactive"), true);
   }
 
-  function paintVisits(v, m) {
+  function paintVisits(v, m, links) {
     var member = typeof m.benefits === "boolean" ? m.benefits : (m.status === "active" || m.status === "canceling");
     if (v.used === null || v.used === undefined) {
       text("mVisStatus", member ? "Up to " + v.cap : "$49 each");
       text("mVisSub", member
         ? "Membership covers up to " + v.cap + " visits a month, up to 3 problems per visit."
-        : "One problem per visit. It does not renew.");
+        : (links && links.visit_mode === "payment_link"
+          ? "One problem per visit. It does not renew."
+          : "One problem per visit. Your card is authorized for $49, and iSpry charges it only after your physician accepts the request."));
       return;
     }
     if (member) {
@@ -187,7 +189,7 @@
     }
     text("mLede", "Membership, visits, and requests to your physician in one place.");
     paintMembership(data.membership, data.links);
-    paintVisits(data.visits, data.membership);
+    paintVisits(data.visits, data.membership, data.links);
     paintLinks(data.links);
     paintRefill(data.refill_reminders);
     var benefits = data.membership && data.membership.benefits === true;
