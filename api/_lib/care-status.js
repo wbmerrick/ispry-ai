@@ -16,9 +16,10 @@ export const AKUTE_TOLERANCE_SEC = 300;
 export const RX_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 export const REQUEST_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 export const LOGIN_URL = "https://ispry.ai/member.html";
+export const PORTAL_URL = "https://portal.akutehealth.com/login";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const NOTICE_KEY = /^(received|reviewed|rx):[A-Za-z0-9_:-]{4,160}$/;
+const NOTICE_KEY = /^(received|reviewed|rx|summary):[A-Za-z0-9_:-]{4,160}$/;
 const AKUTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const REVIEWED = new Set(["completed", "complete", "done", "finished"]);
 const CLOSED = new Set(["cancelled", "canceled", "entered-in-error", "deleted"]);
@@ -123,7 +124,25 @@ export function statusCopy(kind) {
       text: patientStatusText("A prescription was sent to your pharmacy. The pharmacy may need time before it is ready."),
     };
   }
+  if (kind === "summary") {
+    return {
+      subject: "iSpry: your visit summary is ready",
+      text: [
+        "Your visit summary is ready.",
+        `Open it in the patient portal: ${PORTAL_URL}`,
+        `Or sign in to My care: ${LOGIN_URL}`,
+        "This email does not include your symptoms, a medication name, a diagnosis, or the text of the visit summary.",
+        "iSpry is not for emergencies. Call 911, or call or text 988 if you are in crisis.",
+        "Questions: call or text (731) 415-0724.",
+      ].join("\n\n"),
+    };
+  }
   return null;
+}
+
+/** A completed intake or paid visit is when the visit summary notice goes out. */
+export function sendsVisitSummary(source) {
+  return source === "intake" || source === "stripe_visit";
 }
 
 export function statusMailIsSafe(copy) {
@@ -154,9 +173,27 @@ export function validNoticeKey(key) {
 }
 
 export function safeNoticeKey(kind, id) {
-  const prefix = kind === "received" ? "received" : kind === "reviewed" ? "reviewed" : kind === "rx_sent" ? "rx" : "";
+  const prefix = kind === "received" ? "received"
+    : kind === "reviewed" ? "reviewed"
+      : kind === "rx_sent" ? "rx"
+        : kind === "summary" ? "summary"
+          : "";
   const body = String(id || "").replace(/[^A-Za-z0-9_:-]/g, "").slice(0, 160);
   return validNoticeKey(`${prefix}:${body}`);
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Days supply and a calendar date only. Drug names on the payload are ignored. */
+export function medicationSupply(data) {
+  if (!data || typeof data !== "object") return {};
+  const raw = data.days_supply ?? data.daysSupply;
+  const n = typeof raw === "number" ? raw : (typeof raw === "string" && /^\d{1,3}$/.test(raw) ? Number(raw) : NaN);
+  if (!Number.isInteger(n) || n < 1 || n > 365) return {};
+  const anchor = [data.written_date, data.date_written, data.effective_date, data.start_date]
+    .map((v) => String(v ?? "").trim().slice(0, 10))
+    .find((v) => DATE_ONLY.test(v)) || "";
+  return anchor ? { daysSupply: n, anchor } : { daysSupply: n };
 }
 
 export function stripeExternalKey(eventId) {
@@ -268,7 +305,7 @@ export function planAkuteEvent(event) {
   const status = statusToken(data.status || data.prescription_status);
   if (!RX_SENT.has(status)) return { ignore: "rx_not_sent" };
   const medId = safeAkuteId(data.id || data.medication_id || event.event_id);
-  return { kind: "rx_sent", patientId, medId, at: eventTimeMs(event) };
+  return { kind: "rx_sent", patientId, medId, at: eventTimeMs(event), ...medicationSupply(data) };
 }
 
 export function rxEventIsFresh(at, now) {

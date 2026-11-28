@@ -46,12 +46,25 @@
     },
     "api/akute-webhook.js": {
       "maxDuration": 15
+    },
+    "api/refill-reminder.js": {
+      "maxDuration": 15
+    },
+    "api/refill-opt-out.js": {
+      "maxDuration": 10
+    },
+    "api/receipt.js": {
+      "maxDuration": 15
     }
   },
   "crons": [
     {
       "path": "/api/stale-queue",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/refill-reminder",
+      "schedule": "0 14 * * *"
     }
   ],
   "headers": [

@@ -15,7 +15,9 @@ import {
   deliverStatus,
   planAkuteEvent,
   runStaleAlerts,
+  sendsVisitSummary,
 } from "./care-status.js";
+import { rememberTaskKind, scheduleDaysSupply, scheduleRefillFromTask } from "./refill-reminder.js";
 import {
   activatePayment,
   claimNotice,
@@ -107,16 +109,21 @@ export async function noteIntakeFiled({ email, patientId, taskId, awaitingPaymen
   }
 }
 
-export async function noteMemberRequest({ email, patientId, taskId } = {}, opts = {}) {
+export async function noteMemberRequest({ email, patientId, taskId, kind, source } = {}, opts = {}) {
   try {
+    const src = source === "visit_question" ? "visit_question" : "member_request";
+    const requestKind = ["refill", "followup", "question", "visit_question"].includes(kind) ? kind : "";
     const row = await insertRequest({
-      externalKey: `member:${randomUUID()}`,
-      source: "member_request",
+      externalKey: `${src === "visit_question" ? "visitq" : "member"}:${randomUUID()}`,
+      source: src,
       status: "queued",
       email,
       patientId,
       taskId,
     }, opts);
+    if (requestKind) {
+      try { await rememberTaskKind({ email, taskId, kind: requestKind }, opts); } catch { /* kind is optional */ }
+    }
     if (!row?.id) return { queued: false };
     const mailed = await mailMilestone(row, "received", row.id, opts);
     return { queued: true, mailed: Boolean(mailed.sent) };
@@ -172,8 +179,29 @@ export async function notePayment({ email, patientId, kind, createIfMissing, ext
 async function finishReviewed(row, opts) {
   const sent = await mailMilestone(row, "reviewed", row.id, opts);
   if (sent.retry) return { ok: false, retry: true };
+  let summary = null;
+  if (sendsVisitSummary(row.source)) {
+    summary = await mailMilestone(row, "summary", row.id, opts);
+    if (summary.retry) return { ok: false, retry: true };
+  }
   if (row.status === "queued" || row.status === "awaiting_payment") await markRequest(row.id, "reviewed", opts);
-  return { ok: true, reviewed: true, mailed: Boolean(sent.sent), duplicate: Boolean(sent.duplicate) };
+  try {
+    await scheduleRefillFromTask({
+      email: row.patient_email,
+      patientId: row.akute_patient_id,
+      taskId: row.akute_task_id,
+      reviewedAt: new Date(opts.now || Date.now()).toISOString(),
+    }, opts);
+  } catch {
+    console.warn("refill task");
+  }
+  return {
+    ok: true,
+    reviewed: true,
+    mailed: Boolean(sent.sent),
+    summary: Boolean(summary?.sent),
+    duplicate: Boolean(sent.duplicate),
+  };
 }
 
 export async function applyAkuteEvent(event, opts = {}) {
@@ -204,6 +232,20 @@ export async function applyAkuteEvent(event, opts = {}) {
     }
     const sent = await mailMilestone(row, "rx_sent", plan.medId || row.id, opts);
     if (sent.retry) return { ok: false, retry: true };
+    if (plan.daysSupply) {
+      try {
+        await scheduleDaysSupply({
+          email: row.patient_email,
+          patientId: plan.patientId || row.akute_patient_id,
+          medId: plan.medId,
+          daysSupply: plan.daysSupply,
+          anchor: plan.anchor || "",
+          at: plan.at || now,
+        }, opts);
+      } catch {
+        console.warn("refill supply");
+      }
+    }
     return { ok: true, rx_sent: Boolean(sent.sent || sent.duplicate || sent.reason === "not_configured" || sent.reason === "opt_out") };
   }
   return { ok: true, ignored: "unhandled" };

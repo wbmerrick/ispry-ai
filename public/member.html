@@ -42,6 +42,10 @@ button.btn[disabled]{opacity:.55;cursor:default}
 .m-msg.ok{color:var(--acc)}
 .m-urgent{margin-top:14px;padding:12px 16px;border-radius:14px;border:1px solid #3A2524;background:#140E10;color:#E7D6D3;font-size:15px}
 .m-link{border:0;background:transparent;color:var(--acc);font:500 15px var(--sans);cursor:pointer;padding:0;text-decoration:underline}
+.m-steps li.m-opt{display:block}
+.m-steps li.m-opt label.c{display:flex;gap:12px;align-items:flex-start;font-size:16px;color:var(--tx)}
+.m-steps li.m-opt label.c input{margin-top:4px;width:18px;height:18px;accent-color:var(--acc);flex:none}
+.m-steps li.m-opt small{display:block;color:var(--mut2);font-size:14px;font-weight:400}
 @media (max-width:700px){
   .m-grid{grid-template-columns:1fr}
   .doc .m-steps li{flex-direction:column;align-items:flex-start}
@@ -116,7 +120,7 @@ button.btn[disabled]{opacity:.55;cursor:default}
       </ul>
 
       <h2 id="mReqH">Ask your physician</h2>
-      <p>For refills, a follow-up on a recent visit, or a quick question. A new problem needs a new visit with Spry.</p>
+      <p id="mReqIntro">For refills, a follow-up on a recent visit, or a quick question. A new problem needs a new visit with Spry.</p>
       <p class="m-urgent">Not for urgent problems. Emergency: call 911. In crisis: call or text 988. Requests are reviewed 24/7, including nights, weekends, and holidays.</p>
       <div class="card" id="mNoChart" hidden>
         <p class="m-sub" style="margin:0">Requests open once you have a chart with iSpry under this email. <a href="/#ask">Start your first visit</a>, or call <a href="tel:+17314150724">(731) 415-0724</a> if you already had one.</p>
@@ -143,12 +147,34 @@ button.btn[disabled]{opacity:.55;cursor:default}
         <div><button class="btn" type="submit" id="mReqSend">Send to my physician</button></div>
       </form>
 
+      <div class="card" id="mVisitQ" hidden>
+        <h2 id="mVisitQH">Question about your visit</h2>
+        <p id="mVisitQSub">You can send a follow-up question about your one-time visit for a limited time. A new problem needs a new visit.</p>
+        <form class="m-form" id="mVisitQForm" novalidate>
+          <label class="f">Your question
+            <textarea id="mVisitQMessage" maxlength="2000" required placeholder="What you want your physician to know about this visit."></textarea>
+          </label>
+          <label class="m-hp" aria-hidden="true">Website <input type="text" id="mVisitQWebsite" tabindex="-1" autocomplete="off"></label>
+          <label class="c"><input type="checkbox" id="mVisitQTN"> <span>I am physically in Tennessee right now.</span></label>
+          <div id="mVisitTurnstile"></div>
+          <p class="m-msg" id="mVisitQMsg" role="status" aria-live="polite"></p>
+          <div><button class="btn" type="submit" id="mVisitQSend">Send question</button></div>
+        </form>
+      </div>
+
       <h2>Billing and account</h2>
       <ul class="m-steps">
         <li><span>Card, receipts, cancel<small>Handled by Stripe. Sign in there with the email you paid with.</small></span><a class="btn btn-ghost js-portal" id="mPortalLink" href="https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00" rel="noopener">Manage billing</a></li>
+        <li class="m-opt"><label class="c"><input type="checkbox" id="mRefillOpt"> <span>Check-in email<small>A reminder to check in about ongoing care. It does not name a medication. You can turn it off here or from the email.</small></span></label></li>
         <li><span>Practice line<small>Reach the practice directly.</small></span><a class="btn btn-ghost" href="tel:+17314150724">(731) 415-0724</a></li>
         <li><span id="mEmail">Signed in</span><button class="m-link" type="button" id="mSignOut">Sign out</button></li>
       </ul>
+
+      <h2>Receipts</h2>
+      <p>Download an itemized receipt for a paid visit or membership charge. Print it or save it as a PDF. Whether an HSA or FSA will accept it depends on your plan.</p>
+      <ul class="m-steps" id="mReceipts"></ul>
+      <p class="m-sub" id="mReceiptsEmpty" hidden>No paid charges under this email yet.</p>
+      <p class="m-msg" id="mReceiptsMsg" role="status"></p>
     </div>
   </article>
 </main>
@@ -178,6 +204,6 @@ button.btn[disabled]{opacity:.55;cursor:default}
 </footer>
 <script src="/vendor/supabase.min.js?v=20261126"></script>
 <script src="/legal.js?v=20261126"></script>
-<script src="/member.js?v=20261126"></script>
+<script src="/member.js?v=20261128"></script>
 </body>
 </html>

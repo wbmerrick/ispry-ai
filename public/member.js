@@ -8,6 +8,9 @@
   var STORAGE_KEY = "ispry_account_v1"; // account.js profile (first name only is used here)
   var sb = null;
   var token = "";
+  var authCfg = null;
+  var turnstileId = "";
+  var turnstileLoad = null;
 
   function $(id) { return document.getElementById(id); }
   function show(el, on) { if (el) el.hidden = !on; }
@@ -96,6 +99,14 @@
     }
   }
 
+  function prettyStamp(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleString("en-US", {
+      month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago",
+    });
+  }
+
   function paintInactive(message, links) {
     text("mInactiveMsg", message);
     var box = $("mInactiveActions");
@@ -178,21 +189,237 @@
     paintMembership(data.membership, data.links);
     paintVisits(data.visits, data.membership);
     paintLinks(data.links);
+    paintRefill(data.refill_reminders);
+    var benefits = data.membership && data.membership.benefits === true;
+    var question = data.visit_question || {};
     var knownOff = data.membership && data.membership.benefits === false && data.membership.status !== "unknown";
-    if (knownOff) {
-      show($("mReqForm"), false);
-      show($("mNoChart"), false);
-      paintInactive(
-        data.membership.status === "past_due"
-          ? "Your last payment did not go through, so requests to your physician aren't included. Update your card, pay $49 for a visit, or resubscribe."
-          : "Your membership isn't active, so requests to your physician aren't included. Pay $49 for a visit, or resubscribe for $100 a month.",
-        data.links
-      );
-    } else {
+    if (benefits || !knownOff) {
+      show($("mVisitQ"), false);
       show($("mInactive"), false);
-      // Only a definite "no chart" hides the form; an unknown (lookup failed) keeps it.
+      text("mReqIntro", "For refills, a follow-up on a recent visit, or a quick question. A new problem needs a new visit with Spry.");
       show($("mReqForm"), data.chart_linked !== false);
       show($("mNoChart"), data.chart_linked === false);
+    } else if (question.open) {
+      show($("mReqForm"), false);
+      show($("mNoChart"), false);
+      show($("mInactive"), false);
+      var until = prettyStamp(question.until);
+      text("mReqIntro", "A question about the visit you already paid for. A new problem needs a new visit.");
+      text("mVisitQSub", until
+        ? "You can send a follow-up question about this visit until " + until + " CT. A new problem needs a new visit."
+        : "You can send a follow-up question about this visit for a limited time. A new problem needs a new visit.");
+      show($("mVisitQ"), data.chart_linked !== false);
+      show($("mNoChart"), data.chart_linked === false);
+      mountTurnstile();
+    } else {
+      show($("mReqForm"), false);
+      show($("mVisitQ"), false);
+      show($("mNoChart"), false);
+      text("mReqIntro", "A new problem needs a new visit with Spry.");
+      var inactive = data.membership.status === "past_due"
+        ? "Your last payment did not go through, so requests to your physician aren't included. Update your card, pay $49 for a visit, or resubscribe."
+        : "Your membership isn't active, so requests to your physician aren't included. Pay $49 for a visit, or resubscribe for $100 a month.";
+      if (question.reason === "closed") inactive += " The follow-up window for your last visit has closed.";
+      paintInactive(inactive, data.links);
+    }
+    loadReceipts();
+  }
+
+  function paintRefill(pref) {
+    var box = $("mRefillOpt");
+    if (!box) return;
+    box.checked = Boolean(pref && pref.opted_in);
+  }
+
+  function ensureTurnstileScript() {
+    if (!authCfg || !authCfg.turnstile_site_key) return Promise.resolve(false);
+    if (global.turnstile) return Promise.resolve(true);
+    if (turnstileLoad) return turnstileLoad;
+    turnstileLoad = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = function () { resolve(!!global.turnstile); };
+      s.onerror = function () { turnstileLoad = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return turnstileLoad;
+  }
+
+  function mountTurnstile() {
+    ensureTurnstileScript().then(function (ok) {
+      var el = $("mVisitTurnstile");
+      if (!ok || !el || !global.turnstile || turnstileId) return;
+      try {
+        turnstileId = global.turnstile.render(el, { sitekey: authCfg.turnstile_site_key, theme: "dark" });
+      } catch (e) {
+        turnstileId = "";
+      }
+    });
+  }
+
+  function visitMsg(s, cls) {
+    var el = $("mVisitQMsg");
+    if (!el) return;
+    el.textContent = s;
+    el.className = "m-msg" + (cls ? " " + cls : "");
+  }
+
+  async function onVisitQuestion(e) {
+    e.preventDefault();
+    var message = $("mVisitQMessage").value.trim();
+    if (message.length < 10) { visitMsg("Add a sentence or two so your physician knows what you need.", "err"); $("mVisitQMessage").focus(); return; }
+    if (!$("mVisitQTN").checked) { visitMsg("Confirm you are in Tennessee right now.", "err"); $("mVisitQTN").focus(); return; }
+    var ts = "";
+    if (authCfg && authCfg.turnstile_site_key) {
+      try { ts = turnstileId && global.turnstile ? (global.turnstile.getResponse(turnstileId) || "") : ""; } catch (err) { ts = ""; }
+      if (!ts) { visitMsg("Confirm you are a person, then send again.", "err"); return; }
+    }
+    var btn = $("mVisitQSend");
+    btn.disabled = true;
+    visitMsg("Sending…");
+    try {
+      var s = await sb.auth.getSession();
+      var fresh = s && s.data && s.data.session;
+      if (!fresh) { signedOut(); return; }
+      var r = await fetch("/api/member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + fresh.access_token },
+        body: JSON.stringify({
+          kind: "question",
+          message: message,
+          in_tennessee: true,
+          website: $("mVisitQWebsite").value,
+          turnstile_token: ts,
+        }),
+      });
+      var data = await r.json().catch(function () { return null; });
+      if (r.status === 401) { signedOut(); return; }
+      if (r.ok) {
+        $("mVisitQForm").reset();
+        if (turnstileId && global.turnstile) { try { global.turnstile.reset(turnstileId); } catch (err) {} }
+        visitMsg("Sent. Your physician will see it with your chart and follow up from the practice.", "ok");
+      } else if (data && data.error === "no_chart") {
+        show($("mVisitQ"), false);
+        show($("mNoChart"), true);
+      } else if (data && (data.code === "question_window_closed" || data.code === "visit_refunded" || data.code === "visit_ineligible")) {
+        show($("mVisitQ"), false);
+        paintInactive(data.error, { visit_url: data.visit_url, join_url: "" });
+      } else if (data && data.error === "bot_check") {
+        visitMsg("Confirm you are a person, then send again.", "err");
+        if (turnstileId && global.turnstile) { try { global.turnstile.reset(turnstileId); } catch (err) {} }
+      } else if (data && data.error === "not_configured") {
+        visitMsg("Questions aren't available right now. Please call (731) 415-0724.", "err");
+      } else {
+        visitMsg((data && data.error) || "That didn't send. Please try again, or call (731) 415-0724.", "err");
+      }
+    } catch (ex) {
+      visitMsg("That didn't send. Check your connection and try again.", "err");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function onRefillOpt() {
+    var box = $("mRefillOpt");
+    if (!box) return;
+    var want = box.checked;
+    box.disabled = true;
+    try {
+      var s = await sb.auth.getSession();
+      var fresh = s && s.data && s.data.session;
+      if (!fresh) { signedOut(); return; }
+      var r = await fetch("/api/member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + fresh.access_token },
+        body: JSON.stringify({ action: "refill_pref", opted_in: want, website: "" }),
+      });
+      var data = await r.json().catch(function () { return null; });
+      if (r.status === 401) { signedOut(); return; }
+      if (!r.ok) box.checked = !want;
+      else box.checked = Boolean(data && data.refill_reminders && data.refill_reminders.opted_in);
+    } catch (e) {
+      box.checked = !want;
+    } finally {
+      box.disabled = false;
+    }
+  }
+
+  function receiptRow(item) {
+    var li = document.createElement("li");
+    var label = document.createElement("span");
+    var title = document.createElement("span");
+    title.textContent = item.kind === "membership" ? "Membership" : "One-time visit";
+    var small = document.createElement("small");
+    small.textContent = item.date + " · " + item.amount + " · Telehealth medical visit";
+    label.appendChild(title);
+    label.appendChild(small);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-ghost";
+    btn.textContent = "Download receipt";
+    btn.addEventListener("click", function () { downloadReceipt(item.id, btn); });
+    li.appendChild(label);
+    li.appendChild(btn);
+    return li;
+  }
+
+  async function loadReceipts() {
+    var list = $("mReceipts");
+    var empty = $("mReceiptsEmpty");
+    var msg = $("mReceiptsMsg");
+    if (!list) return;
+    list.textContent = "";
+    if (msg) { msg.textContent = ""; msg.className = "m-msg"; }
+    try {
+      var r = await fetch("/api/receipt", { headers: { Accept: "application/json", Authorization: "Bearer " + token } });
+      var data = await r.json().catch(function () { return null; });
+      if (r.status === 401) return;
+      if (!r.ok || !data) {
+        if (msg) { msg.textContent = "Receipts aren't available right now."; msg.className = "m-msg err"; }
+        return;
+      }
+      var rows = Array.isArray(data.receipts) ? data.receipts : [];
+      show(empty, rows.length === 0);
+      rows.forEach(function (item) {
+        if (!item || !item.id || !item.amount || !item.date) return;
+        list.appendChild(receiptRow(item));
+      });
+    } catch (e) {
+      if (msg) { msg.textContent = "Receipts aren't available right now."; msg.className = "m-msg err"; }
+    }
+  }
+
+  async function downloadReceipt(id, btn) {
+    if (!/^(in|ch)_[A-Za-z0-9]{8,80}$/.test(id)) return;
+    btn.disabled = true;
+    try {
+      var s = await sb.auth.getSession();
+      var fresh = s && s.data && s.data.session;
+      if (!fresh) { signedOut(); return; }
+      var r = await fetch("/api/receipt?id=" + encodeURIComponent(id), {
+        headers: { Accept: "text/html", Authorization: "Bearer " + fresh.access_token },
+      });
+      if (r.status === 401) { signedOut(); return; }
+      if (!r.ok) {
+        var msg = $("mReceiptsMsg");
+        if (msg) { msg.textContent = "That receipt isn't available."; msg.className = "m-msg err"; }
+        return;
+      }
+      var html = await r.text();
+      var blob = new Blob([html], { type: "text/html" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "ispry-receipt.html";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      var err = $("mReceiptsMsg");
+      if (err) { err.textContent = "That receipt didn't download. Please try again."; err.className = "m-msg err"; }
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -247,6 +474,10 @@
 
   async function init() {
     $("mReqForm").addEventListener("submit", onRequest);
+    var visitForm = $("mVisitQForm");
+    if (visitForm) visitForm.addEventListener("submit", onVisitQuestion);
+    var refillBox = $("mRefillOpt");
+    if (refillBox) refillBox.addEventListener("change", onRefillOpt);
     $("mSignOut").addEventListener("click", function () {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       var done = function () { global.location.href = "/"; };
@@ -256,6 +487,7 @@
     try {
       var r = await fetch("/api/auth-config", { headers: { Accept: "application/json" } });
       cfg = r.ok ? await r.json() : null;
+      authCfg = cfg;
     } catch (e) { cfg = null; }
     var createClient = global.supabase && (global.supabase.createClient || (global.supabase.default && global.supabase.default.createClient));
     if (!cfg || !cfg.configured || typeof createClient !== "function") return signedOut();
