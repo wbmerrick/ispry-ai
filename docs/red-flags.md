@@ -67,7 +67,7 @@ A fever, or a temperature of 100–119°F, in a child younger than 3 months (wee
 
 ### under-18 — Patient reported age under 18
 
-iSpry does not care for anyone under 18. The screen blocks when the text or the date of birth says the patient is under 18, including "I am 16", "4 year old", "6 week old", or a newborn, infant, or baby who is the person needing care ("my baby has a fever"). Age 18 is allowed. "I'm 5 feet 6 inches", "I am 8 days into this cold", and "I am breastfeeding my baby" are not an age. "I am not 16, I am 42" does not match. The message says care stops, there is no charge, and to call 911 if a child needs emergency care. It does not pretend a routine pediatric complaint is a medical 911 by itself. If an infant also has a fever, the infant-fever rule adds the 911 instructions.
+iSpry does not care for anyone under 18. The screen blocks when the text or the date of birth says the patient is under 18, including "I am 16", "4 year old", "6 week old", or a newborn, infant, or baby who is the person needing care ("my baby has a fever"). Age 18 is allowed. "I'm 5 feet 6 inches", "I am 1.7 meters tall", "I am 8 days into this cold", and "I am breastfeeding my baby" are not an age. "I am not 16, I am 42" does not match. The message says care stops, there is no charge, and to call 911 if a child needs emergency care. It does not pretend a routine pediatric complaint is a medical 911 by itself. If an infant also has a fever, the infant-fever rule adds the 911 instructions.
 
 ## Urgent — file the task at p1 and flag it
 

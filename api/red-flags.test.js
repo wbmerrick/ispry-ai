@@ -86,6 +86,8 @@ test("height and breastfeeding are not an under-18 or infant emergency", () => {
     "I'm 5 feet 6 inches and I want to lose weight.",
     "I am 5 ft 6.",
     "I'm 5'6\" and I want help with weight.",
+    "I am 1.7 meters tall and I want to lose weight.",
+    "I am 2 m tall.",
   ]) {
     assert.equal(screenRedFlags(text).outcome, "none", text);
   }

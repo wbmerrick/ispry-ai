@@ -410,7 +410,7 @@ function extractAges(text, spans) {
     { re: /\bAge:\s*(\d{1,3})\b/gi, unit: "years" },
     { re: /\b(\d{1,2})\s*-?\s*(?:years?\s*old|yo|y\/o|year\s*-?\s*old)\b/gi, unit: "years" },
     {
-      re: /\b(?:i am|i'm|im)\s+(\d{1,2})\b(?!\s*(?:days?|weeks?|months?|hours?|minutes?|lbs?|pounds?|kg|kilos?|kilograms?|mg|mcg|times|percent|feet|foot|ft|inches|inch|cm|centimeters?|meters?|metres?|stone)\b)(?![''′″"])/gi,
+      re: /\b(?:i am|i'm|im)\s+(\d{1,2})\b(?!\.\d)(?!\s*(?:days?|weeks?|months?|hours?|minutes?|lbs?|pounds?|kg|kilos?|kilograms?|mg|mcg|times|percent|feet|foot|ft|inches|inch|cm|centimeters?|meters?|metres?|m|stone)\b)(?![''′″"])/gi,
       unit: "years",
     },
     { re: /\b(\d{1,2})\s*-?\s*(?:month|mo)s?\s*-?\s*old\b/gi, unit: "months" },
