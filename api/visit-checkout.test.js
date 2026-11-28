@@ -511,12 +511,22 @@ test("a capture retry does not mark the request reviewed, and a finished intake 
 
   let captured = 0;
   const prepaid = await captureIfAlreadyReviewed({ email: "patient@example.com", patientId: "pat_1" }, {
+    findWaiting: async () => null,
     findEarly: async () => ({ id: "11111111-1111-4111-8111-111111111111" }),
     captureVisit: async () => { captured += 1; return { matched: 1, action: "captured" }; },
   });
   assert.equal(prepaid.action, "captured");
   assert.equal(captured, 1);
+  const openIntake = await captureIfAlreadyReviewed({ email: "patient@example.com", patientId: "pat_1" }, {
+    findWaiting: async () => ({ id: "44444444-4444-4444-8444-444444444444" }),
+    findEarly: async () => ({ id: "11111111-1111-4111-8111-111111111111" }),
+    captureVisit: async () => { captured += 1; return { matched: 1, action: "captured" }; },
+  });
+  assert.equal(openIntake.matched, 0);
+  assert.equal(openIntake.waiting, true);
+  assert.equal(captured, 1);
   const waiting = await captureIfAlreadyReviewed({ email: "patient@example.com", patientId: "pat_1" }, {
+    findWaiting: async () => null,
     findEarly: async () => null,
     captureVisit: async () => { captured += 1; return { matched: 1 }; },
   });

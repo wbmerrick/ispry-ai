@@ -198,10 +198,13 @@ export async function captureThenFinish(row, opts = {}) {
 }
 
 /**
- * The physician finished the intake before the card was authorized.
+ * The physician finished this intake before the card was authorized.
  * Capture now; completing a later task will not see a queued row.
+ * An open unpaid intake is a newer request, so that authorization waits.
  */
 export async function captureIfAlreadyReviewed({ email, patientId } = {}, opts = {}) {
+  const waiting = await (opts.findWaiting || findAwaitingPayment)({ email, patientId }, opts);
+  if (waiting?.id) return { matched: 0, waiting: true };
   const now = opts.now || Date.now();
   const since = new Date(now - PREPAY_REVIEW_MS).toISOString();
   const early = await (opts.findEarly || findRecentReviewedIntake)({ email, patientId, since }, opts);
