@@ -248,7 +248,21 @@ function noticeKind(key) {
   if (key.startsWith("received:")) return "received";
   if (key.startsWith("reviewed:")) return "reviewed";
   if (key.startsWith("rx:")) return "rx_sent";
+  if (key.startsWith("summary:")) return "summary";
   return "";
+}
+
+/** Latest review time for an intake or paid visit, used as a follow-up anchor. */
+export async function latestReviewedVisitAt(email, opts = {}) {
+  const mail = patientEmail(email);
+  if (!mail) return "";
+  const res = await rest(
+    `ispry_review_queue?patient_email=eq.${encodeURIComponent(mail)}&source=in.(intake,stripe_visit)&status=eq.reviewed&select=reviewed_at&order=reviewed_at.desc&limit=1`,
+    opts,
+  );
+  const row = firstRow(res.data);
+  const t = Date.parse(row?.reviewed_at || "");
+  return Number.isFinite(t) ? new Date(t).toISOString() : "";
 }
 
 export async function claimNotice(key, kind, opts = {}) {

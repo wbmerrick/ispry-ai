@@ -10,13 +10,16 @@
 // question tasks are a member benefit: the server allows them only when the
 // Stripe-backed membership is active or trialing.
 
-import { originAllowed, rateLimit } from "./_lib/guard.js";
+import { clientIp, originAllowed, rateLimit } from "./_lib/guard.js";
 import { sessionUser } from "./_lib/session.js";
 import { akuteConfigured, createTask, findPatientByEmail, visitsThisMonth } from "./_lib/akute.js";
 import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteMemberRequest } from "./_lib/care-flow.js";
 import { displayMembership, memberBenefitDenial, resolveMembership, summarizeSubscriptions } from "./_lib/membership.js";
+import { verifyTurnstile } from "./_lib/turnstile.js";
+import { followupDays, loadVisitQuestion, visitQuestionDecision } from "./_lib/visit-question.js";
+import { refillPrefFor, setRefillOptIn } from "./_lib/refill-reminder.js";
 import { checkoutUrl, portalUrl, publicVisitUrl, visitCheckoutMode } from "./checkout.js";
 import { bookingFollowUrl, formsFollowUrl, FORMS_BUNDLES } from "./handoff.js";
 
@@ -28,6 +31,10 @@ export const REQUEST_KINDS = {
   followup: "Follow-up on a recent visit",
   question: "Question for the physician",
 };
+
+const VISIT_QUESTION_CLOSED = "The follow-up window for that visit has closed. A new problem needs a new visit.";
+const VISIT_REFUNDED = "That visit was refunded, so a follow-up question isn't open. A new problem needs a new visit.";
+const VISIT_INELIGIBLE = "That visit isn't open for a follow-up question. A new problem needs a new visit.";
 
 function json(res, code, obj) {
   res.statusCode = code;
@@ -100,11 +107,20 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true, membership });
     }
     const chart = await chartFor(user.email);
+    const visitQuestion = await loadVisitQuestion(user.email);
+    const refill = await refillPrefFor(user.email);
     return json(res, 200, {
       ok: true,
       membership,
       // null = could not check; the page keeps the request form and lets POST decide.
       chart_linked: chart.linked,
+      visit_question: {
+        open: visitQuestion.open === true,
+        until: visitQuestion.until || null,
+        days: visitQuestion.days || followupDays(),
+        reason: visitQuestion.open ? "open" : (visitQuestion.reason || "no_visit"),
+      },
+      refill_reminders: { opted_in: refill.opted_in === true },
       visits: {
         cap: CAP,
         used: chart.used,
@@ -128,6 +144,13 @@ export default async function handler(req, res) {
   if (!b) return json(res, 400, { error: "Invalid request" });
   if (b.website) return json(res, 200, { ok: true }); // honeypot
 
+  if (b.action === "refill_pref") {
+    const saved = await setRefillOptIn(user.email, b.opted_in === true);
+    if (!saved.ok && saved.reason === "not_configured") return json(res, 503, { error: "not_configured" });
+    if (!saved.ok) return json(res, 502, { error: "We couldn't save that preference. Please try again." });
+    return json(res, 200, { ok: true, refill_reminders: { opted_in: saved.opted_in === true } });
+  }
+
   const kind = Object.hasOwn(REQUEST_KINDS, b.kind) ? b.kind : "";
   const message = clean(b.message, 2000);
   if (!kind) return json(res, 400, { error: "Choose what this request is about." });
@@ -137,13 +160,36 @@ export default async function handler(req, res) {
   }
   const access = await resolveMembership(user.email, { userId: user.id });
   const denial = memberBenefitDenial(access);
+  let visitQuestion = false;
   if (denial) {
-    return json(res, 402, {
-      ...denial,
-      visit_url: publicVisitUrl() || null,
-      visit_mode: visitCheckoutMode(),
-      join_url: checkoutUrl(),
-    });
+    const visitOffer = { visit_url: publicVisitUrl() || null, visit_mode: visitCheckoutMode() };
+    const window = kind === "question" ? await loadVisitQuestion(user.email) : { open: false, reason: "no_visit" };
+    const gate = visitQuestionDecision({ benefits: false, kind, window, turnstile: { ok: true } });
+    if (!gate.allow) {
+      if (gate.code === "question_window_closed") {
+        return json(res, 402, {
+          code: "question_window_closed",
+          error: VISIT_QUESTION_CLOSED,
+          until: gate.until,
+          ...visitOffer,
+        });
+      }
+      if (gate.code === "visit_refunded" || gate.code === "visit_ineligible") {
+        return json(res, 402, {
+          code: gate.code,
+          error: gate.code === "visit_refunded" ? VISIT_REFUNDED : VISIT_INELIGIBLE,
+          ...visitOffer,
+        });
+      }
+      return json(res, 402, {
+        ...denial,
+        ...visitOffer,
+        join_url: checkoutUrl(),
+      });
+    }
+    const turnstile = await verifyTurnstile(b.turnstile_token, clientIp(req));
+    if (!turnstile.ok) return json(res, 403, { error: "bot_check" });
+    visitQuestion = true;
   }
   if (!akuteConfigured() || !process.env.AKUTE_USER_ID) return json(res, 503, { error: "not_configured" });
 
@@ -154,32 +200,52 @@ export default async function handler(req, res) {
       return json(res, 409, { error: "no_chart" });
     }
     const label = REQUEST_KINDS[kind];
-    const recorded = await recordCoveredVisit({ userId: user.id, email: user.email, source: "member" });
-    const reviewLine = reviewChartLine(recorded.id);
-    if (!recorded.saved && recorded.reason && recorded.reason !== "not_configured") {
-      console.error("member visit record", recorded.reason);
-      await notifyPhysician({
-        subject: "iSpry: member visit was not recorded for an ineligibility refund",
-        text: physicianStoreFailureText(recorded.reason),
-      });
+    let reviewLine = "";
+    if (!visitQuestion) {
+      const recorded = await recordCoveredVisit({ userId: user.id, email: user.email, source: "member" });
+      reviewLine = reviewChartLine(recorded.id);
+      if (!recorded.saved && recorded.reason && recorded.reason !== "not_configured") {
+        console.error("member visit record", recorded.reason);
+        await notifyPhysician({
+          subject: "iSpry: member visit was not recorded for an ineligibility refund",
+          text: physicianStoreFailureText(recorded.reason),
+        });
+      }
     }
     const task = await createTask({
-      title: `iSpry member request — ${label}`,
-      description:
-        `${label} sent from the signed-in member page on ispry.ai (patient-written, not verified).\n\n` +
-        `${message}\n\n` +
-        "Located in Tennessee: confirmed by patient. Signed in with a confirmed email matching this chart." +
-        (reviewLine ? `\n${reviewLine}` : ""),
+      title: visitQuestion
+        ? "iSpry visit question — follow-up on a one-time visit"
+        : `iSpry member request — ${label}`,
+      description: visitQuestion
+        ? "Follow-up question about a one-time visit, sent from My care on ispry.ai (patient-written, not verified).\n\n" +
+          `${message}\n\n` +
+          "Located in Tennessee: confirmed by patient. Signed in with a confirmed email matching this chart. " +
+          "This is a question about a paid one-time visit, not a membership refill."
+        : `${label} sent from the signed-in member page on ispry.ai (patient-written, not verified).\n\n` +
+          `${message}\n\n` +
+          "Located in Tennessee: confirmed by patient. Signed in with a confirmed email matching this chart." +
+          (reviewLine ? `\n${reviewLine}` : ""),
       patientId,
       ownerId: String(process.env.AKUTE_USER_ID).trim(),
       priority: "p2",
-      tags: ["iSpry", "member request", kind],
+      tags: visitQuestion ? ["iSpry", "visit question"] : ["iSpry", "member request", kind],
     });
-    await noteMemberRequest({ email: user.email, patientId, taskId: task?.taskId || "" });
-    await notifyPhysician({
-      subject: "iSpry: new member request",
-      text: "A member request task is waiting in Akute.\n\nOpen Akute to review.",
+    await noteMemberRequest({
+      email: user.email,
+      patientId,
+      taskId: task?.taskId || "",
+      kind: visitQuestion ? "visit_question" : kind,
+      source: visitQuestion ? "visit_question" : "member_request",
     });
+    await notifyPhysician(visitQuestion
+      ? {
+        subject: "iSpry: new visit question",
+        text: "A follow-up question about a one-time visit is waiting in Akute.\n\nOpen Akute to review.",
+      }
+      : {
+        subject: "iSpry: new member request",
+        text: "A member request task is waiting in Akute.\n\nOpen Akute to review.",
+      });
     return json(res, 200, { ok: true });
   } catch (e) {
     console.error("member request error:", String(e?.message || e).slice(0, 200));
