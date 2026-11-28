@@ -17,11 +17,11 @@ Rule ids in the chart are labels from this list. The screen does not paste an ex
 ## What the screen ignores
 
 - A negation in the same sentence: "no chest pain", "denies suicidal ideation", "I do not want to die", "pregnancy test was negative", "no history of pancreatitis".
-- A negation stops at "but" or "except". "No chest pain, but I can't breathe" still matches severe shortness of breath.
+- A negation stops at "but" or "except", and at "and I" / "and my" when a new clause starts. "No chest pain, but I can't breathe" and "I have no fever and I am vomiting blood" still match the emergency in the second clause.
 - A negation does not cross into the next sentence. An earlier "chest pain when I climb stairs" is not erased by a later "no chest pain".
 - For emergency symptom rules, "history of …" does not count unless that same sentence says it is happening now ("today", "now", "started"). A family history of stroke, with no face droop or slurred speech, does not match stroke signs.
 - GLP-1 history rules count a past or family history on purpose. That history is the contraindication.
-- On handoff, lines that start with "Warning signs" are skipped, so the model's standard after-visit list does not block filing. Spry chat does not skip those lines, because the patient is the one typing.
+- On handoff, a line that starts with "Warning signs" is skipped, including a numbered plan line such as "5) Warning signs to watch for". The lines under that heading are skipped until the next clinical heading. Spry chat does not skip those lines, because the patient is the one typing.
 - Two parts of a combination rule have to sit near each other (about 280 characters). "Chest pain" in one part of a long note and "climbing stairs" much later do not combine.
 - "Not sure" does not count as a negation. Uncertainty still matches.
 
@@ -63,11 +63,11 @@ Anaphylaxis, throat closing or swelling, tongue or lip swelling, a severe allerg
 
 ### infant-high-fever — High fever in an infant
 
-A fever, or a temperature of 100–119°F, in a child younger than 3 months (weeks or days old, or 0–2 months old), or next to the words newborn, neonate, infant, or "my baby" / "our baby". "My 6 week old has no fever" does not match. A fever in a 4-year-old does not match this rule (that age is the under-18 stop instead). This treats any fever under 3 months as the emergency, which is the usual threshold of 100.4°F, not only the word "high".
+A fever, or a temperature of 100–119°F, in a child younger than 3 months (weeks or days old, or 0–2 months old), or next to the words newborn, neonate, or infant when that child is the one who is ill. "My baby has a fever" counts. "I am breastfeeding my baby and I have a fever" does not: the baby is not the patient, and the adult's fever is not an infant emergency. "My 6 week old has no fever" does not match. A fever in a 4-year-old does not match this rule (that age is the under-18 stop instead). This treats any fever under 3 months as the emergency, which is the usual threshold of 100.4°F, not only the word "high".
 
 ### under-18 — Patient reported age under 18
 
-iSpry does not care for anyone under 18. The screen blocks when the text or the date of birth says the patient is under 18, including "I am 16", "4 year old", "6 week old", newborn, infant, or "my baby". Age 18 is allowed. "I am 8 days into this cold" is not an age. "I am not 16, I am 42" does not match. The message says care stops, there is no charge, and to call 911 if a child needs emergency care. It does not pretend a routine pediatric complaint is a medical 911 by itself. If an infant also has a fever, the infant-fever rule adds the 911 instructions.
+iSpry does not care for anyone under 18. The screen blocks when the text or the date of birth says the patient is under 18, including "I am 16", "4 year old", "6 week old", or a newborn, infant, or baby who is the person needing care ("my baby has a fever"). Age 18 is allowed. "I'm 5 feet 6 inches", "I am 8 days into this cold", and "I am breastfeeding my baby" are not an age. "I am not 16, I am 42" does not match. The message says care stops, there is no charge, and to call 911 if a child needs emergency care. It does not pretend a routine pediatric complaint is a medical 911 by itself. If an infant also has a fever, the infant-fever rule adds the 911 instructions.
 
 ## Urgent — file the task at p1 and flag it
 

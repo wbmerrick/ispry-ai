@@ -285,17 +285,23 @@ export function negationSpans(text) {
       const gap = text.slice(tokens[j - 1].end, tokens[j].index);
       if (/[.!?\n]/.test(gap)) break;
       if (STOP.has(tokens[j].lower)) break;
-      if (/,/.test(gap)) {
-        const follow = tokens[j + 1];
-        if (CLAUSE.has(tokens[j].lower)) break;
-        if ((tokens[j].lower === "and" || tokens[j].lower === "or") && follow && CLAUSE.has(follow.lower)) break;
-      }
+      // "no fever and I am vomiting blood" — the new clause is not part of the denial.
+      if (clauseAfterConjunction(tokens, j)) break;
+      if (/,/.test(gap) && CLAUSE.has(tokens[j].lower)) break;
       end = tokens[j].end;
       words++;
     }
     if (words > 0) spans.push({ start: tokens[first].index, end });
   }
   return spans;
+}
+
+function clauseAfterConjunction(tokens, j) {
+  if (tokens[j].lower !== "and" && tokens[j].lower !== "or") return false;
+  const next = tokens[j + 1];
+  if (!next) return false;
+  if (CLAUSE.has(next.lower)) return true;
+  return next.lower === "then" && tokens[j + 2] && CLAUSE.has(tokens[j + 2].lower);
 }
 
 function covered(spans, index) {
@@ -403,7 +409,10 @@ function extractAges(text, spans) {
   const specs = [
     { re: /\bAge:\s*(\d{1,3})\b/gi, unit: "years" },
     { re: /\b(\d{1,2})\s*-?\s*(?:years?\s*old|yo|y\/o|year\s*-?\s*old)\b/gi, unit: "years" },
-    { re: /\b(?:i am|i'm|im)\s+(\d{1,2})\b(?!\s*(?:days?|weeks?|months?|hours?|minutes?|lbs?|pounds?|kg|mg|mcg|times|percent)\b)/gi, unit: "years" },
+    {
+      re: /\b(?:i am|i'm|im)\s+(\d{1,2})\b(?!\s*(?:days?|weeks?|months?|hours?|minutes?|lbs?|pounds?|kg|kilos?|kilograms?|mg|mcg|times|percent|feet|foot|ft|inches|inch|cm|centimeters?|meters?|metres?|stone)\b)(?![''′″"])/gi,
+      unit: "years",
+    },
     { re: /\b(\d{1,2})\s*-?\s*(?:month|mo)s?\s*-?\s*old\b/gi, unit: "months" },
     { re: /\b(\d{1,2})\s*-?\s*(?:week|wk)s?\s*-?\s*old\b/gi, unit: "weeks" },
     { re: /\b(\d{1,2})\s*-?\s*(?:day|days)\s*-?\s*old\b/gi, unit: "days" },
@@ -428,15 +437,24 @@ function extractAges(text, spans) {
   return found;
 }
 
+/** "Breastfeeding my baby" is the adult talking. "My baby has a fever" is the child. */
+function childWordIsPatient(text, index) {
+  const before = text.slice(Math.max(0, index - 48), index);
+  return !/\b(?:breastfeed(?:ing)?|breast\s*feeding|nursing|feeding)\s+$/i.test(before);
+}
+
+const CHILD_WORD_RE = /\b(?:newborns?|neonates?|infants?)\b|\b(?:my|our)\s+baby\b/gi;
+
 function infantAnchors(text, spans, ages) {
   const anchors = [];
   for (const age of ages) {
     if (age.years < 0.25) anchors.push(age);
   }
-  const words = /\b(?:newborns?|neonates?|infants?)\b|\b(?:my|our)\s+baby\b/gi;
+  const words = new RegExp(CHILD_WORD_RE.source, CHILD_WORD_RE.flags);
   let m;
   while ((m = words.exec(text))) {
     if (covered(spans, m.index) || postNegated(text, m.index + m[0].length)) continue;
+    if (!childWordIsPatient(text, m.index)) continue;
     anchors.push({ index: m.index, end: m.index + m[0].length });
   }
   return anchors;
@@ -464,10 +482,12 @@ function near(a, b) {
 function under18Hit(text, spans, ages, ageYears) {
   if (Number.isFinite(ageYears) && ageYears >= 0 && ageYears < 18) return true;
   if (ages.some((a) => a.years < 18)) return true;
-  const words = /\b(?:newborns?|neonates?|infants?)\b|\b(?:my|our)\s+baby\b/gi;
+  const words = new RegExp(CHILD_WORD_RE.source, CHILD_WORD_RE.flags);
   let m;
   while ((m = words.exec(text))) {
-    if (!covered(spans, m.index) && !postNegated(text, m.index + m[0].length)) return true;
+    if (covered(spans, m.index) || postNegated(text, m.index + m[0].length)) continue;
+    if (!childWordIsPatient(text, m.index)) continue;
+    return true;
   }
   return false;
 }
@@ -490,7 +510,7 @@ export function stripWarningSection(text) {
   const out = [];
   let skipping = false;
   for (const line of lines) {
-    if (/^\s*(?:[-*•]\s*)?(?:\*\*|__)?warning signs\b/i.test(line)) {
+    if (/^\s*(?:[-*•]\s*)?(?:\*\*|__)?(?:\d+[.)]\s*)?(?:\*\*|__)?warning signs\b/i.test(line)) {
       skipping = true;
       continue;
     }
@@ -499,7 +519,7 @@ export function stripWarningSection(text) {
         skipping = false;
         continue;
       }
-      if (/^\s*(?:[-*•]\s*)?(?:\*\*|__)?(?:most likely|problem|differential|next steps|synopsis|a physician|what kind of care)\b/i.test(line)) {
+      if (/^\s*(?:[-*•]\s*)?(?:\*\*|__)?(?:\d+[.)]\s*)?(?:\*\*|__)?(?:most likely|problem|differential|next steps|synopsis|a physician|what kind of care)\b/i.test(line)) {
         skipping = false;
       } else {
         continue;

@@ -72,6 +72,39 @@ test("every rule has a positive hit and a negated miss", () => {
   }
 });
 
+test("a new clause after and is not covered by an earlier denial", () => {
+  const bleed = screenRedFlags("I have no fever and I am vomiting blood.");
+  assert.ok(bleed.rules.includes("severe-bleeding"));
+  assert.ok(!bleed.rules.includes("infant-high-fever"));
+  const breathe = screenRedFlags("I have no chest pain and I can't breathe.");
+  assert.ok(!breathe.rules.includes("acs-chest-pain"));
+  assert.ok(breathe.rules.includes("severe-shortness-of-breath"));
+});
+
+test("height and breastfeeding are not an under-18 or infant emergency", () => {
+  for (const text of [
+    "I'm 5 feet 6 inches and I want to lose weight.",
+    "I am 5 ft 6.",
+    "I'm 5'6\" and I want help with weight.",
+  ]) {
+    assert.equal(screenRedFlags(text).outcome, "none", text);
+  }
+  assert.ok(screenRedFlags("I am 16 and my throat hurts.").rules.includes("under-18"));
+
+  const feeding = screenRedFlags("I am breastfeeding my baby.");
+  assert.ok(feeding.rules.includes("glp1-pregnancy"));
+  assert.ok(!feeding.rules.includes("under-18"));
+
+  const adultFever = screenRedFlags("I am breastfeeding my baby and I have a fever.");
+  assert.ok(adultFever.rules.includes("glp1-pregnancy"));
+  assert.ok(!adultFever.rules.includes("under-18"));
+  assert.ok(!adultFever.rules.includes("infant-high-fever"));
+
+  const babyFever = screenRedFlags("My baby has a fever.");
+  assert.ok(babyFever.rules.includes("under-18"));
+  assert.ok(babyFever.rules.includes("infant-high-fever"));
+});
+
 test("negation does not cross but, and a later denial does not erase an earlier sentence", () => {
   const contrast = screenRedFlags("No chest pain, but I can't breathe.");
   assert.ok(!contrast.rules.includes("acs-chest-pain"));
@@ -161,6 +194,16 @@ test("warning-sign boilerplate does not block filing, and the patient story abov
   assert.equal(screenRedFlags(boilerplate).outcome, "emergency");
   const real = "My face is drooping and my speech is slurred.\nWarning signs: call if it worsens.";
   assert.ok(screenRedFlags(real, { stripBoilerplate: true }).rules.includes("stroke-signs"));
+
+  const numbered = [
+    "Most likely: viral sore throat.",
+    "5) Warning signs to watch for",
+    "face drooping, slurred speech, chest pain with exertion, severe shortness of breath",
+    "Problem: Sore throat",
+  ].join("\n");
+  assert.equal(screenRedFlags(numbered, { stripBoilerplate: true }).outcome, "none");
+  const oneLine = "Most likely: viral sore throat.\n5) Warning signs: face drooping and slurred speech.\nProblem: Sore throat";
+  assert.equal(screenRedFlags(oneLine, { stripBoilerplate: true }).outcome, "none");
 });
 
 test("the chart line names rule ids and not the patient's words", () => {
