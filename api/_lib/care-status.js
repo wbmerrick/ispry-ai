@@ -270,7 +270,7 @@ export function verifyAkuteSignature(rawBody, header, secret, nowSec = Math.floo
 
 export function akuteWebhookSecrets(env = process.env) {
   const out = [];
-  for (const name of ["AKUTE_WEBHOOK_SECRET", "AKUTE_MEDICATION_WEBHOOK_SECRET"]) {
+  for (const name of ["AKUTE_WEBHOOK_SECRET", "AKUTE_MEDICATION_WEBHOOK_SECRET", "AKUTE_LAB_WEBHOOK_SECRET"]) {
     const secret = String(env?.[name] || "").trim();
     if (secret && !out.includes(secret)) out.push(secret);
   }

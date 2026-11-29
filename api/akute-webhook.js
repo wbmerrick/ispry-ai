@@ -1,16 +1,19 @@
 // Akute → patient status mail.
 // Tasks (update) mark a request reviewed or closed. Medications (update) with
 // status sent, verified, or filled mean a prescription reached the pharmacy.
-// The email is a fixed sentence and a sign-in link. The payload's drug name,
-// sig, and task text are never copied into the email or the response.
+// Diagnostic reports mark a lab order's results available. Order and order
+// request events update that order's status. The email is a fixed sentence
+// and a sign-in link. Drug names, lab values, and task text are never copied
+// into the email or the response.
 //
 // Signature: x-akute-signature HMAC-SHA256 over `${t}.${rawBody}` using
-// AKUTE_WEBHOOK_SECRET. AKUTE_MEDICATION_WEBHOOK_SECRET is checked too when
-// the medication webhook was given a different secret.
-// No Origin check: Akute does not send one.
+// AKUTE_WEBHOOK_SECRET. AKUTE_MEDICATION_WEBHOOK_SECRET and
+// AKUTE_LAB_WEBHOOK_SECRET are checked too when those webhooks use their own
+// secret. No Origin check: Akute does not send one.
 
 import { applyAkuteEvent } from "./_lib/care-flow.js";
 import { akuteWebhookSecrets, verifyAkuteSignature } from "./_lib/care-status.js";
+import { applyLabEvent, planLabEvent } from "./_lib/lab-orders.js";
 
 const MAX_BODY = 262144;
 
@@ -47,13 +50,21 @@ export async function POST(request, deps = {}) {
   try { event = JSON.parse(raw); } catch { return json({ error: "bad_json" }, 400); }
 
   try {
-    const out = await (deps.apply || applyAkuteEvent)(event, deps.applyOpts);
+    const labPlan = planLabEvent(event);
+    const out = labPlan.ignore
+      ? await (deps.apply || applyAkuteEvent)(event, deps.applyOpts)
+      : await (deps.applyLab || applyLabEvent)(event, {
+          env,
+          fetchImpl: deps.fetchImpl,
+          ...(deps.applyLabOpts || {}),
+        });
     if (out?.retry) return json({ error: "retry" }, 500);
-    return json({
-      ok: true,
-      ignored: out?.ignored || undefined,
-      duplicate: out?.duplicate || undefined,
-    });
+    const body = { ok: true };
+    if (out?.ignored) body.ignored = out.ignored;
+    if (out?.duplicate) body.duplicate = true;
+    if (out?.results) body.results = true;
+    if (out?.status && /^[a-z_]{1,40}$/.test(out.status)) body.status = out.status;
+    return json(body);
   } catch {
     console.error("akute-webhook");
     return json({ error: "failed" }, 500);

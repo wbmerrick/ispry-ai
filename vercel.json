@@ -32,6 +32,9 @@
     "api/review.js": {
       "maxDuration": 30
     },
+    "api/lab-orders.js": {
+      "maxDuration": 30
+    },
     "api/bot-check.js": {
       "maxDuration": 10
     },
