@@ -3,6 +3,7 @@
 // Booleans only — never secret values, emails, or patient information.
 
 import { supabaseConfig } from "./auth-config.js";
+import { labOrdersReady } from "./_lib/lab-orders.js";
 import { practiceIds } from "./_lib/receipt.js";
 import { turnstileConfigured } from "./_lib/turnstile.js";
 
@@ -20,7 +21,8 @@ export function healthBody(env = process.env) {
     turnstile: turnstileConfigured(env),
     akute: set("AKUTE_API_KEY"),
     cron_secret: set("CRON_SECRET"),
-    akute_webhook_secret: set("AKUTE_WEBHOOK_SECRET") || set("AKUTE_MEDICATION_WEBHOOK_SECRET"),
+    akute_webhook_secret: set("AKUTE_WEBHOOK_SECRET") || set("AKUTE_MEDICATION_WEBHOOK_SECRET") || set("AKUTE_LAB_WEBHOOK_SECRET"),
+    lab_orders: labOrdersReady(env),
     practice_tax_id: Boolean(practice.taxId),
     practice_npi: Boolean(practice.npi),
   };
