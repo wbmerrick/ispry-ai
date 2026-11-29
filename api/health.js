@@ -5,6 +5,7 @@
 import { supabaseConfig } from "./auth-config.js";
 import { practiceIds } from "./_lib/receipt.js";
 import { turnstileConfigured } from "./_lib/turnstile.js";
+import { medHistoryEnabled } from "./_lib/med-history.js";
 
 export function healthBody(env = process.env) {
   const { url, anon } = supabaseConfig();
@@ -19,6 +20,7 @@ export function healthBody(env = process.env) {
     resend: set("RESEND_API_KEY") && set("NOTIFY_TO"),
     turnstile: turnstileConfigured(env),
     akute: set("AKUTE_API_KEY"),
+    akute_med_history: medHistoryEnabled(env),
     cron_secret: set("CRON_SECRET"),
     akute_webhook_secret: set("AKUTE_WEBHOOK_SECRET") || set("AKUTE_MEDICATION_WEBHOOK_SECRET"),
     practice_tax_id: Boolean(practice.taxId),

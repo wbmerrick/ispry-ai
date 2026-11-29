@@ -107,7 +107,7 @@ When Spry finishes a normal intake (`[READY]`), or when a pathway ends with **Be
 The function then:
 1. Finds or creates the patient in Akute.
 2. Counts this month's appointments (flags the 3-visit cap; advisory, never blocks).
-3. Creates a task for the physician with the Spry summary (tagged SAME DAY / OVER 3-VISIT CAP when relevant). If the browser sent a pathway id, the task records it as a patient-reported label only. It does not say that an education or contraindication screen was completed, because the server cannot verify that screen. A task, not a signed note, so nothing enters the chart under the physician's name until reviewed.
+3. Creates a task for the physician with the Spry summary (tagged SAME DAY / OVER 3-VISIT CAP when relevant). If the browser sent a pathway id, the task records it as a patient-reported label only. It does not say that an education or contraindication screen was completed, because the server cannot verify that screen. When `AKUTE_MED_HISTORY=1`, the task also lists chart medications and any cached Surescripts history already in Akute, next to medications the synopsis already labeled. That section stays in Akute. A task, not a signed note, so nothing enters the chart under the physician's name until reviewed.
 4. For a paid visit or a new membership (`after: "pay"`): returns the Stripe checkout URL (`checkout_url`, with `client_reference_id` + `prefilled_email`). For an included member visit (`after: "book"`): returns Akute follow-through links — forms (demographics + pharmacy) and self-scheduling — only after the server confirms `active` or `trialing`. Anyone else gets `402` `membership_inactive` and no chart write. Omitting `after` with no pathway is treated as `book` and is gated the same way.
 
 Adults 18+ only; must be located in Tennessee.
@@ -127,6 +127,8 @@ Environment variables (Vercel project settings, never committed):
 - optional `AKUTE_FORMS_URL` (defaults to `https://ispry.akutehealth.com/forms/6afb373681e9b56ea6ffacd2`)
 - optional `AKUTE_BOOKING_URL` (defaults to `https://ispry.akutehealth.com/appointments`)
 - optional `AKUTE_BASE_URL` (default `https://api.akutehealth.com/v1`), `VISIT_CAP` (default 3)
+- optional `AKUTE_MED_HISTORY` — set to `1` only after Surescripts medication-history consent is enabled in Akute. Default off. Reads the chart medication list and cached external history onto the physician's task. Does not email drug names. See [`docs/medication-history.md`](docs/medication-history.md).
+- optional `AKUTE_MED_HISTORY_TIMEOUT_MS` (default 4000) — per-read timeout for that medication lookup
 
 Config probe: `GET /api/handoff?check=1` reports `akute_configured`, `forms_configured`, `booking_configured`, plus the public `forms_url` / `booking_url`.
 - optional `SUPABASE_URL`, `SUPABASE_ANON_KEY` for the account gate

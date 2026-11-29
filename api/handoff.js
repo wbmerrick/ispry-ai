@@ -10,6 +10,8 @@
 // Patient links default to the live iSpry Akute forms + booking URLs; override with
 //   AKUTE_FORMS_URL / AKUTE_BOOKING_URL. Weight loss, ED and refill intakes get their own
 //   bundle (FORMS_BUNDLES below). Optional: AKUTE_BASE_URL, VISIT_CAP (default 3).
+// Optional AKUTE_MED_HISTORY=1 appends chart and cached external medications to the
+// Akute task only. Default off. See docs/medication-history.md.
 
 import { originAllowed, rateLimit, safeBookingUrl } from "./_lib/guard.js";
 import { sessionUser } from "./_lib/session.js";
@@ -24,6 +26,7 @@ import { noteIntakeFiled } from "./_lib/care-flow.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { handoffPriority, redFlagChartLine, redFlagPatientMessage, screenRedFlags, stripWarningSection } from "./_lib/red-flags.js";
 import { spryTaskMetaLine } from "./spry.js";
+import { fitTaskDescription, loadMedicationHistory, MED_HISTORY_UNAVAILABLE, medHistoryEnabled } from "./_lib/med-history.js";
 
 const BASE = process.env.AKUTE_BASE_URL || "https://api.akutehealth.com/v1";
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -274,6 +277,20 @@ export default async function handler(req, res) {
     }
     if (!patientId) throw new Error("No patient id returned");
 
+    // Medication names stay on this Akute task. The read does not throw, and it
+    // does not call Akute unless AKUTE_MED_HISTORY=1. It overlaps the visit count.
+    const medPromise = loadMedicationHistory({ patientId, summary }).catch(() => (
+      medHistoryEnabled()
+        ? {
+          enabled: true,
+          chartError: true,
+          externalError: true,
+          plain: `Medication history\n${MED_HISTORY_UNAVAILABLE}`,
+          html: `<div><b>Medication history</b></div><div>${MED_HISTORY_UNAVAILABLE}</div>`,
+        }
+        : { enabled: false, plain: "", html: "" }
+    ));
+
     // 2) Count this month's visits for the membership cap
     let visitsThisMonth = null;
     try {
@@ -287,6 +304,14 @@ export default async function handler(req, res) {
       }).length;
     } catch { /* cap check is advisory; never block intake on it */ }
     const overCap = visitsThisMonth !== null && visitsThisMonth >= CAP;
+    const med = await medPromise;
+    if (med.enabled && (med.chartError || med.externalError)) {
+      console.warn(
+        "handoff: medication history",
+        med.chartError ? "chart_unavailable" : "chart_ok",
+        med.externalError ? "external_unavailable" : "external_ok",
+      );
+    }
 
     // 3) Task for the physician with the Spry summary
     const today = new Date().toISOString().slice(0, 10);
@@ -328,7 +353,8 @@ export default async function handler(req, res) {
       `\nForms bundle offered to patient: ${formsLabel}.` +
       (reviewLine ? `\n${reviewLine}` : "") +
       payNext +
-      `\n${metaLine}`;
+      `\n${metaLine}` +
+      (med.plain ? `\n\n${med.plain}` : "");
     const ownerId = String(process.env.AKUTE_USER_ID || "").trim();
     if (!ownerId) throw new Error("AKUTE_USER_ID missing");
 
@@ -350,7 +376,8 @@ export default async function handler(req, res) {
           ? `<div>Next step for patient: Stripe <b>authorizes $49</b> (not a membership). The card is charged only after the physician accepts the request. A <b>visit AUTHORIZED</b> task appears on this patient when the card is authorized, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
           : `<div>Next step for patient: Stripe membership payment — a <b>membership ACTIVE</b> task will appear on this patient when paid — then physician review / Rx when appropriate.</div>`)
         : `<div>Included member visit. The server confirmed an active or trialing membership before filing this. <b>No new charge.</b> Physician review next.</div>`) +
-      `<div>${esc(metaLine)}</div>`;
+      `<div>${esc(metaLine)}</div>` +
+      (med.html || "");
 
     // Akute returns 500 "malformed data" for some owner_id / field combos.
     // Try richest payload first, then strip optional fields (incl. owner_id).
@@ -393,7 +420,7 @@ export default async function handler(req, res) {
       },
       {
         task: title,
-        description: plain.slice(0, 2000),
+        description: med.plain ? fitTaskDescription(plain, 2000) : plain.slice(0, 2000),
         patient_id: patientId,
       },
       { task: title, patient_id: patientId },
