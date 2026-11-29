@@ -530,6 +530,86 @@ test("the Resend body is the portal sentence", async () => {
   assert.equal(labMailIsSafe({ subject: sent.subject, text: sent.text }), true);
 });
 
+test("a submitting row is not ordered twice, and a foreign result stays unmatched", async () => {
+  let placed = 0;
+  const stuck = await call({ method: "POST", body: { request_id: REQ, panel_id: "cmp" } }, physicianDeps({
+    loadVisit: async () => ({ row: { id: REQ, email: "patient@example.com", akute_patient_id: "pat_1", decision: "" } }),
+    findOpen: async () => ({
+      row: {
+        id: ORDER,
+        request_id: REQ,
+        panel_id: "cmp",
+        lab_partner: "labcorp",
+        status: "submitting",
+        updated_at: "2020-01-01T00:00:00.000Z",
+        created_at: "2020-01-01T00:00:00.000Z",
+      },
+    }),
+    placeOrder: async () => { placed += 1; return { id: "ord_second" }; },
+  }));
+  assert.equal(stuck.status, 409);
+  assert.equal(stuck.body.error, "in_progress");
+  assert.equal(placed, 0);
+
+  const unconfirmed = await call({ method: "POST", body: { request_id: REQ, panel_id: "cmp" } }, physicianDeps({
+    loadVisit: async () => ({ row: { id: REQ, email: "patient@example.com", akute_patient_id: "pat_1", decision: "" } }),
+    findOpen: async () => ({ row: null }),
+    insertOrder: async (row) => ({ row: { ...row, id: ORDER } }),
+    updateOrder: async () => ({ row: null }),
+    placeOrder: async () => { placed += 1; return { id: "ord_abc123" }; },
+  }));
+  assert.equal(unconfirmed.status, 503);
+  assert.equal(unconfirmed.body.error, "order_unconfirmed");
+  assert.equal(placed, 1);
+
+  const calls = [];
+  let mailed = 0;
+  const foreign = await applyLabEvent({
+    resource_type: "Diagnostic Reports",
+    event_type: "create",
+    patient_id: "pat_1",
+    data: { id: "rep_other", order_id: "ord_other", status: "final", interpretation: "GLUCOSE 450" },
+  }, {
+    env: { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service-role-test" },
+    fetchImpl: async (url, init) => {
+      calls.push(String(url));
+      if (init?.method && init.method !== "GET") throw new Error("should not write");
+      if (String(url).includes("akute_order_id=eq.ord_other")) {
+        return new Response("[]", { status: 200 });
+      }
+      throw new Error(String(url));
+    },
+    send: async () => { mailed += 1; return { sent: true }; },
+  });
+  assert.equal(foreign.ignored, "no_order");
+  assert.equal(mailed, 0);
+  assert.equal(calls.some((url) => url.includes("akute_patient_id=eq.")), false);
+  assert.equal(calls.some((url) => url.includes("akute_order_id=eq.ord_other")), true);
+
+  let patch = null;
+  const mismatch = await applyLabEvent({
+    resource_type: "Diagnostic Reports",
+    event_type: "create",
+    data: { id: "rep_other", order_id: "ord_other", status: "final", value: "450" },
+  }, {
+    findOrder: async () => ({
+      id: ORDER,
+      request_id: REQ,
+      patient_email: "patient@example.com",
+      panel_id: "cmp",
+      status: "ordered",
+      akute_order_id: "ord_abc123",
+      results_email_at: "",
+    }),
+    updateOrder: async (_id, body) => { patch = body; return { row: { id: ORDER, request_id: REQ, panel_id: "cmp" } }; },
+    send: async () => { mailed += 1; return { sent: true }; },
+  });
+  assert.equal(mismatch.ignored, "order_mismatch");
+  assert.equal(patch, null);
+  assert.equal(mailed, 0);
+  assert.equal(JSON.stringify(mismatch).includes("GLUCOSE"), false);
+});
+
 test("health and the migration expose lab orders without a secret or a browser policy", async () => {
   const body = healthBody(labEnv());
   assert.equal(body.lab_orders, true);

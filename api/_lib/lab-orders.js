@@ -29,7 +29,6 @@ const CONFIRMED = new Set(["confirmed", "accepted", "succeeded", "success", "ord
 const FAILED = new Set(["failed", "error", "rejected", "denied"]);
 const PENDING = new Set(["requested", "pending", "processing", "submitted", "queued"]);
 const RANK = { failed: 0, cancelled: 0, submitting: 1, pending: 2, ordered: 3, confirmed: 4, results_available: 5 };
-const STUCK_MS = 2 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_80 = /^[A-Za-z0-9_-]{1,80}$/;
 const ID_200 = /^[A-Za-z0-9_-]{1,200}$/;
@@ -534,13 +533,6 @@ async function updateOrder(id, patch, opts) {
   return { row: first(got.data) };
 }
 
-function abandoned(row, now) {
-  if (row?.status !== "submitting") return false;
-  const at = Date.parse(row.updated_at || row.created_at || "");
-  if (!Number.isFinite(at)) return true;
-  return now - at > STUCK_MS;
-}
-
 async function defaultPlace(payload) {
   return akute("/orders", { method: "POST", body: JSON.stringify(payload) });
 }
@@ -585,15 +577,11 @@ export async function createLabOrder(input, user, opts = {}) {
   const open = await findOpenOrder({ requestId, panelId, partner: chosen.partner.id }, { ...opts, env });
   if (open?.missing) return { status: 503, error: "not_configured" };
   if (open?.retry) return { status: 503, error: "store_unavailable" };
-  if (open?.row && !abandoned(open.row, nowMs) && open.row.status !== "submitting") {
+  // A submitting row may already have been accepted by Akute. Never place a second order for it.
+  if (open?.row?.status === "submitting") return { status: 409, error: "in_progress" };
+  if (open?.row) {
     const order = publicLabOrder(open.row);
     return order ? { status: 200, ok: true, duplicate: true, order } : { status: 503, error: "store_unavailable" };
-  }
-  if (open?.row?.status === "submitting" && !abandoned(open.row, nowMs)) {
-    return { status: 409, error: "in_progress" };
-  }
-  if (open?.row && abandoned(open.row, nowMs)) {
-    await updateOrder(open.row.id, { status: "failed", updated_at: new Date(nowMs).toISOString() }, { ...opts, env });
   }
 
   const now = new Date(nowMs).toISOString();
@@ -644,7 +632,7 @@ export async function createLabOrder(input, user, opts = {}) {
     akute_request_id: placed.akute_request_id,
     updated_at: new Date().toISOString(),
   }, { ...opts, env });
-  if (!saved?.row) return { status: 503, error: "store_unavailable" };
+  if (!saved?.row) return { status: 503, error: "order_unconfirmed" };
   const order = publicLabOrder({ ...inserted.row, ...saved.row, created_at: inserted.row.created_at || now });
   return order ? { status: 200, ok: true, order } : { status: 503, error: "store_unavailable" };
 }
@@ -688,8 +676,11 @@ async function findLabOrderForEvent(plan, opts) {
   if (plan.requestId) {
     const found = await lookup(`akute_request_id=eq.${encodeURIComponent(plan.requestId)}`);
     if (found.retry || found.missing) return found;
-    if (found.rows[0]) return { row: found.rows[0] };
+    const row = found.rows[0];
+    if (row && (!plan.orderId || !row.akute_order_id || row.akute_order_id === plan.orderId)) return { row };
   }
+  // An event that names an order or request we do not have belongs to a different lab order.
+  if (plan.orderId || plan.requestId) return { row: null };
   if (plan.patientId) {
     const found = await lookup(
       `akute_patient_id=eq.${encodeURIComponent(plan.patientId)}&status=in.(pending,ordered,confirmed,results_available)&order=created_at.desc`,
@@ -699,6 +690,19 @@ async function findLabOrderForEvent(plan, opts) {
     if (found.rows.length > 1) return { ambiguous: true };
   }
   return { row: null };
+}
+
+/** Keep a stored Akute id. A different incoming id is a different order. */
+function linkedId(current, incoming) {
+  if (current && incoming && current !== incoming) return { conflict: true };
+  return { id: current || incoming || null };
+}
+
+function linkedIds(row, plan) {
+  const orderId = linkedId(row.akute_order_id, plan.orderId);
+  const requestId = linkedId(row.akute_request_id, plan.requestId);
+  if (orderId.conflict || requestId.conflict) return null;
+  return { akute_order_id: orderId.id, akute_request_id: requestId.id };
 }
 
 async function saveLabPatch(row, patch, opts) {
@@ -769,12 +773,14 @@ export async function applyLabEvent(event, opts = {}) {
   if (found?.ambiguous) return { ok: true, ignored: "ambiguous" };
   if (!found?.row) return { ok: true, ignored: "no_order" };
   const row = found.row;
+  const ids = linkedIds(row, plan);
+  if (!ids) return { ok: true, ignored: "order_mismatch" };
 
   if (plan.kind === "results" && plan.outcome === "cancelled") {
     const saved = await saveLabPatch(row, {
       status: nextLabStatus(row.status, "cancelled"),
       akute_report_id: plan.reportId || row.akute_report_id || null,
-      akute_order_id: plan.orderId || row.akute_order_id || null,
+      ...ids,
     }, opts);
     if (saved.retry) return { ok: false, retry: true };
     return { ok: true, status: "cancelled" };
@@ -785,7 +791,7 @@ export async function applyLabEvent(event, opts = {}) {
     const saved = await saveLabPatch(row, {
       status: "results_available",
       akute_report_id: plan.reportId || row.akute_report_id || null,
-      akute_order_id: plan.orderId || row.akute_order_id || null,
+      ...ids,
     }, opts);
     if (saved.retry) return { ok: false, retry: true };
     const mailed = await deliverLabResult({ ...row, ...saved.row, status: "results_available" }, opts);
@@ -797,8 +803,7 @@ export async function applyLabEvent(event, opts = {}) {
     const status = nextLabStatus(row.status, plan.status);
     const saved = await saveLabPatch(row, {
       status,
-      akute_order_id: plan.orderId || row.akute_order_id || null,
-      akute_request_id: plan.requestId || row.akute_request_id || null,
+      ...ids,
     }, opts);
     if (saved.retry) return { ok: false, retry: true };
     return { ok: true, status };

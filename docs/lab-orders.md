@@ -56,7 +56,7 @@ The request id is the visit row from `GET /api/review`. The order is refused whe
 
 `GET /api/lab-orders` returns the five panels, which configured partners have procedure codes for each one, and the latest orders: id, request id, panel id, partner, status, and Akute ids. It does not return the patient email or the procedure display text. `GET /api/lab-orders?check=1` is a public probe of booleans only.
 
-A second order for the same visit, panel, and partner returns the open row and does not call Akute again. A failed or cancelled order can be placed again. Two clicks at once return `409` `in_progress` instead of two lab orders.
+A second order for the same visit, panel, and partner returns the open row and does not call Akute again. A failed or cancelled order can be placed again. Two clicks at once return `409` `in_progress`. A row left in `submitting` stays there: Akute may already have accepted the order, so a later click does not place a second one. If the status could not be saved after Akute accepted, the response is `503` `order_unconfirmed`. Check the chart before treating that panel as unordered.
 
 `ordering_user_id` is `AKUTE_USER_ID`. Akute requires that user to be a clinician with an NPI on the Akute profile. Do not put the physician's name, license, NPI, or PLLC on a public page or in this repo.
 
@@ -141,7 +141,7 @@ In Akute: Settings → Developer → Notifications. Point these at `https://ispr
 
 The signature header is `x-akute-signature` (`t=<unix>,v1=<hex>`), HMAC-SHA256 over `${timestamp}.${rawBody}`, same as the task and medication webhooks. Use the existing `AKUTE_WEBHOOK_SECRET`, or set `AKUTE_LAB_WEBHOOK_SECRET` when Akute shows a different secret for these subscriptions.
 
-The handler keeps the Akute patient id, order id, request id, report id, and a status. It drops interpretation text, result numbers, and error sentences. If the report does not match one open order, nothing is emailed. The result is still in Akute.
+The handler keeps the Akute patient id, order id, request id, report id, and a status. It drops interpretation text, result numbers, and error sentences. A result is applied when its Akute order id matches a row, or when its order-request id matches a row that does not already have a different order id. A report that names some other order is ignored, even when that patient has only one tracked order, and it does not replace the stored order id. A report with neither id is applied only when the patient has exactly one open order. Otherwise nothing is emailed. The result is still in Akute.
 
 The patient email is:
 
