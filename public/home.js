@@ -56,7 +56,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     try { if (window.va) window.va("event", { name: name, data: props || {} }); } catch (e) {}
   }
   var VISIT_HINT = "You're starting a $49 one-time visit. Create or sign in to your account, then describe the one problem. Telehealth consent comes before payment. Your card is authorized for $49, and iSpry charges it only after your physician accepts the request. You can upgrade to membership later.";
-  var MEMBER_HINT = "You're starting a $100/month membership. Create or sign in, tell Spry what's going on, and confirm telehealth consent. Payment opens only after that.";
+  var MEMBER_HINT = "You're starting a $100/month membership. Create or sign in, tell Spry what's going on, and confirm Telehealth consent. Payment opens only after that.";
   document.addEventListener("click", function(e){
     var direct = e.target.closest(".js-join-direct");
     if (direct) {
@@ -998,7 +998,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       '</div>' +
       '<label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>' +
       '<label class="chk"><input type="checkbox" name="in_tennessee" required><span>I will be physically located in Tennessee during my visit.</span></label>' +
-      '<label class="chk"><input type="checkbox" name="consent" required><span>I have read the <a href="/telehealth-consent.html" target="_blank" rel="noopener">telehealth informed consent</a> and consent to receive care by telehealth from the iSpry medical practice. I have also read the <a href="/terms.html" target="_blank" rel="noopener">terms</a> and the <a href="/npp.html" target="_blank" rel="noopener">Notice of Privacy Practices</a>, and I understand iSpry is not for emergencies.</span></label>' +
+      '<label class="chk"><input type="checkbox" name="consent" required><span>I have read the <a href="/telehealth-consent.html" target="_blank" rel="noopener">Telehealth informed consent</a> and consent to receive care by Telehealth from the iSpry medical practice. I have also read the <a href="/terms.html" target="_blank" rel="noopener">terms</a> and the <a href="/npp.html" target="_blank" rel="noopener">Notice of Privacy Practices</a>, and I understand iSpry is not for emergencies.</span></label>' +
       '<label class="chk"><input type="checkbox" name="sms_opt_in"><span>Optional: I agree to receive appointment and care text messages from iSpry at this number. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP for help. Consent is not required to receive care.</span></label>' +
       '<div class="err" role="alert" style="display:none"></div>' +
       '<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">' +

@@ -50,7 +50,7 @@ export function patientPaymentCopy({ plan, amount, stage } = {}) {
         ? "This confirms your one-time iSpry visit payment of $49. It does not renew."
         : "This confirms your iSpry payment.";
   const refundLine = kind === "visit"
-    ? "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides telehealth is not right for it. That refund is the $49 one-time visit."
+    ? "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit."
     : "Finding one included visit ineligible does not refund this membership. A $49 one-time visit is a separate charge.";
   const receipt = authorized
     ? (amount ? `Authorization amount: ${amount}. This is not a charge yet.` : "Stripe has the card authorization. This is not a charge yet.")
@@ -127,7 +127,7 @@ export function patientVoidCopy() {
   const text = [
     "The $49 visit authorization was released. You were not charged.",
     "If the request is found ineligible before that charge, the authorization is released and you are not charged.",
-    "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides telehealth is not right for it. That refund is the $49 one-time visit. This request was not charged.",
+    "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit. This request was not charged.",
     "An included membership visit does not refund the $100 membership.",
     "This email does not include your symptoms.",
     "Questions: call or text (731) 415-0724.",
