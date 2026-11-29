@@ -228,7 +228,7 @@ export default async function handler(req, res) {
     return json(res, 400, { error });
   }
   if (!inTN) return json(res, 400, { error: "iSpry can only treat patients located in Tennessee at the time of the visit." });
-  if (!consent) return json(res, 400, { error: "Please agree to the telehealth consent to continue." });
+  if (!consent) return json(res, 400, { error: "Please agree to the Telehealth consent to continue." });
   if (!summary) return json(res, 400, { error: "Missing Spry summary." });
 
   // Included visit and the checkout skip: file the synopsis for physician review
