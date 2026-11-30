@@ -3,6 +3,8 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
+.skip{position:absolute;left:-9999px;top:10px;z-index:1000;background:var(--acc);color:var(--ink);padding:12px 16px;border-radius:12px;font-weight:700;text-decoration:none}
+.skip:focus{left:10px;outline:2px solid #fff;outline-offset:2px}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(7,8,12,.72) 0%,rgba(7,8,12,.92) 100%),url(/bg-peak.jpg) center 28%/cover no-repeat;background:linear-gradient(180deg,rgba(7,8,12,.72) 0%,rgba(7,8,12,.92) 100%),image-set(url(/bg-peak.webp) type("image/webp"),url(/bg-peak.jpg) type("image/jpeg")) center 28%/cover no-repeat}
 a{color:inherit}
 .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
