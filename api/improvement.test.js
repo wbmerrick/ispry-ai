@@ -213,14 +213,29 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   }
   assert.match(visitCard, /A single problem/);
   assert.doesNotMatch(visitCard, /Up to 3 visits every month/);
+  assert.match(visitCard, /That refund is the \$49 one-time visit/);
+  assert.doesNotMatch(visitCard, /does not refund the \$100/);
+  assert.match(visitCard, /Full refund of the \$49 visit fee if we find your request isn't right for Telehealth/);
   assert.match(memberCard, /Up to 3 visits every month/);
   assert.match(memberCard, /Up to 3 problems addressed per visit/);
+  assert.match(memberCard, /adults physically in Tennessee at the time of the visit/);
+  assert.doesNotMatch(memberCard, /Tennessee residents/);
+  assert.doesNotMatch(memberCard, /Your card is authorized for \$49/);
+  assert.match(memberCard, /Cancellation takes effect at the end of the billing month, with no partial-month refunds/);
+  assert.match(memberCard, /An included visit we find ineligible does not refund the \$100/);
   assert.match(pricing, /The \$49 visit and the \$100 membership both include/);
   for (const item of shared) assert.match(pricing, new RegExp(item.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(home, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
   assert.match(home, /included membership visit does not refund the \$100/);
   assert.match(pricing, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
-  assert.match(pricing, /included membership visit does not refund the \$100/);
+  assert.match(pricing, /An included visit we find ineligible does not refund the \$100/);
+  const pricingVisit = pricing.slice(pricing.indexOf("$49 one-time visit"), pricing.indexOf("$100 a month membership"));
+  const pricingMember = pricing.slice(pricing.indexOf("$100 a month membership"));
+  assert.match(pricingVisit, /That refund is the \$49 one-time visit/);
+  assert.doesNotMatch(pricingVisit, /does not refund the \$100/);
+  assert.match(pricingVisit, /Full refund of the \$49 visit fee if we find your request isn't right for Telehealth/);
+  assert.doesNotMatch(pricingMember, /Your card is authorized for \$49/);
+  assert.match(pricingMember, /Cancellation takes effect at the end of the billing month, with no partial-month refunds/);
   assert.doesNotMatch(home, /not published here yet/);
   assert.doesNotMatch(pricing, /not published/);
   const faq = await readFile(path.join(publicDir, "faq.html"), "utf8");
@@ -228,7 +243,7 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   for (const html of [home, faq, pricing, estimate]) {
     assert.match(html, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
     assert.match(html, /That refund is the \$49 one-time visit/);
-    assert.match(html, /included membership visit does not refund the \$100/);
+    assert.match(html, /does not refund the \$100/);
     assert.match(html, /priced and paid at whichever pharmacy you choose/);
   }
   const files = (await readdir(publicDir)).filter((name) => name.endsWith(".html"));

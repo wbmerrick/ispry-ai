@@ -49,6 +49,15 @@
     return a;
   }
 
+  function visitFeeNote() {
+    var p = document.createElement("p");
+    p.className = "form-note";
+    p.style.flexBasis = "100%";
+    p.style.margin = "0";
+    p.textContent = "Full refund of the $49 visit fee if we find your request isn't right for Telehealth.";
+    return p;
+  }
+
   function signedOut() {
     token = "";
     text("mTitle", "Your iSpry home.");
@@ -80,6 +89,7 @@
       if (portal) actions.appendChild(action("Update card", portal, false));
       var dueVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
       actions.appendChild(action(dueVisit ? "Pay $49 for a visit" : "Start a $49 visit", dueVisit || "/?offer=visit#ask", true));
+      actions.appendChild(visitFeeNote());
       if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
     } else if (m.status === "inactive") {
       status.textContent = "Not active";
@@ -87,6 +97,7 @@
       text("mMemSub", "Your membership isn't active. A visit is $49, or you can resubscribe for $100 a month.");
       var offVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
       actions.appendChild(action(offVisit ? "Pay $49 for a visit" : "Start a $49 visit", offVisit || "/?offer=visit#ask", false));
+      actions.appendChild(visitFeeNote());
       if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
     } else if (m.status === "none") {
       status.textContent = "Not a member";
@@ -115,6 +126,7 @@
     var visit = links && httpsUrl(links.visit_url, STRIPE_HOSTS);
     var join = links && httpsUrl(links.join_url, STRIPE_HOSTS);
     box.appendChild(action(visit ? "Pay $49 for a visit" : "Start a $49 visit", visit || "/?offer=visit#ask", false));
+    box.appendChild(visitFeeNote());
     if (join) box.appendChild(action("Resubscribe · $100/month", join, true));
     show($("mInactive"), true);
   }
