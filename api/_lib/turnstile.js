@@ -1,6 +1,9 @@
 // Cloudflare Turnstile. A no-op unless BOTH TURNSTILE_SITE_KEY and
 // TURNSTILE_SECRET_KEY are set, so local and preview deploys keep working
 // until the practice creates a widget.
+// A token is single-use. /api/spry verifies one token, then keeps an HMAC
+// session cookie (api/_lib/human-session.js) so later chat turns do not
+// spend another challenge.
 
 export function turnstileConfigured(env = process.env) {
   const site = String(env.TURNSTILE_SITE_KEY || "").trim();

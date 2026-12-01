@@ -154,6 +154,7 @@ h1.brand-hero span{color:var(--acc)}
 .qbtn.qsend{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}
 .qbtn.qsend:disabled{opacity:.45;cursor:not-allowed}
 .qbtn.qnone{border-color:rgba(255,255,255,.18);color:var(--tx2)}
+.qbtn.qnone[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--ink);font-weight:600}
 .quick-hint{flex-basis:100%;margin:0;color:var(--mut2);font-size:13px}
 
 
@@ -184,6 +185,11 @@ h1.brand-hero span{color:var(--acc)}
 .handoff input:focus,.handoff select:focus,.handoff textarea:focus{outline:2px solid #8AB4FF;outline-offset:1px}
 .handoff h3{margin:4px 0 0;font:600 15px/1.3 var(--sans);color:var(--tx)}
 .handoff [hidden]{display:none !important}
+.handoff label.preg-wrap{grid-column:1 / -1}
+.handoff label.preg-wrap.preg-live{border:1px solid var(--acc);background:rgba(215,255,63,.12);border-radius:14px;padding:10px 12px;box-shadow:0 0 0 3px rgba(215,255,63,.22)}
+.handoff .preg-note{display:block;color:var(--tx);font-size:13px;line-height:1.35}
+.handoff .field-msg{color:var(--red2);font-size:13px;line-height:1.35}
+.handoff .is-invalid{border-color:var(--red) !important}
 .handoff .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--tx2);line-height:1.45}
 .handoff .chk input{width:20px;height:20px;margin-top:1px;accent-color:var(--acc);flex-shrink:0}
 .handoff .hp{position:absolute;left:0;top:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -491,8 +497,8 @@ body.acct-open{overflow:hidden}
             <svg class="ic" width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
             Please don't include your name or birthdate
           </div>
-          <button class="icon-btn speak-on" type="button" id="speaker" aria-pressed="true" aria-label="Spry voice on" title="Spry voice on">
-            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" id="speakerIcon"><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 6a8 8 0 0 1 0 12"></path></svg>
+          <button class="icon-btn" type="button" id="speaker" aria-pressed="false" aria-label="Spry voice off" title="Spry voice is off. Tap to turn spoken replies on.">
+            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" id="speakerIcon"><path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16 9l6 6M22 9l-6 6"></path></svg>
           </button>
           <button class="talk-btn" type="button" id="talk" aria-label="Talk to Spry" title="Tap to talk, tap again to send">
             <svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
@@ -780,6 +786,7 @@ body.acct-open{overflow:hidden}
 </footer>
 
 <script src="/vendor/supabase.min.js?v=20261126"></script>
-<script src="/account.js?v=20261201"></script>
-<script src="/home.js?v=20261201"></script>
+<script src="/intake-ui.js?v=20261201b"></script>
+<script src="/account.js?v=20261201b"></script>
+<script src="/home.js?v=20261201b"></script>
 </body></html>
