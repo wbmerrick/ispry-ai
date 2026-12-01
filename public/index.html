@@ -179,8 +179,11 @@ h1.brand-hero span{color:var(--acc)}
 .handoff h2{margin:0;font:700 20px var(--disp)}
 .handoff .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .handoff label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
-.handoff input[type=text],.handoff input[type=email],.handoff input[type=tel],.handoff input[type=date],.handoff select{min-height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);font:16px var(--sans);padding:0 12px;color-scheme:dark}
-.handoff input:focus,.handoff select:focus{outline:2px solid #8AB4FF;outline-offset:1px}
+.handoff input[type=text],.handoff input[type=email],.handoff input[type=tel],.handoff input[type=date],.handoff select,.handoff textarea{min-height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--s1);color:var(--tx);font:16px var(--sans);padding:0 12px;color-scheme:dark;width:100%;box-sizing:border-box}
+.handoff textarea{min-height:76px;padding:10px 12px;resize:vertical}
+.handoff input:focus,.handoff select:focus,.handoff textarea:focus{outline:2px solid #8AB4FF;outline-offset:1px}
+.handoff h3{margin:4px 0 0;font:600 15px/1.3 var(--sans);color:var(--tx)}
+.handoff [hidden]{display:none !important}
 .handoff .chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--tx2);line-height:1.45}
 .handoff .chk input{width:20px;height:20px;margin-top:1px;accent-color:var(--acc);flex-shrink:0}
 .handoff .hp{position:absolute;left:0;top:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -777,6 +780,6 @@ body.acct-open{overflow:hidden}
 </footer>
 
 <script src="/vendor/supabase.min.js?v=20261126"></script>
-<script src="/account.js?v=20261128"></script>
-<script src="/home.js?v=20261129"></script>
+<script src="/account.js?v=20261201"></script>
+<script src="/home.js?v=20261201"></script>
 </body></html>

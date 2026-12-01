@@ -7,6 +7,8 @@
 // Drug names returned here are written onto the Akute task by the caller.
 // They are not emailed and they are not stored in Supabase.
 
+import { CONTEXT_END, CONTEXT_START, SAFETY_END, SAFETY_START } from "./chart-facts.js";
+
 export const MED_HISTORY_UNAVAILABLE = "Medication history unavailable — check chart";
 
 const DEFAULT_TIMEOUT_MS = 4000;
@@ -188,36 +190,95 @@ const META_LINE = /^Spry metadata \(non-clinical\):[^\n]*$/m;
 
 /**
  * Shorten a task body only when Akute rejects a long description.
- * The red-flag rule-id line and the model/prompt-version line are copied
- * through unchanged and are not replaced by the medication block.
+ * Kept whole, in order: the red-flag rule-id line, then safety facts
+ * (allergies and pregnancy before later lines in that block), then
+ * patient-reported context, then the model/prompt line. The medication
+ * block is shortened before the synopsis. Safety lines are dropped from
+ * the bottom of that block only after context, medications, and the
+ * synopsis no longer fit.
  */
 function glue(parts) {
   return parts.filter(Boolean).join("\n\n");
 }
 
+function takeMarked(text, start, end) {
+  const at = text.indexOf(start);
+  if (at < 0) return { block: "", rest: text };
+  const stop = text.indexOf(end, at);
+  if (stop < 0) return { block: "", rest: text };
+  const block = text.slice(at, stop + end.length).trim();
+  const rest = `${text.slice(0, at)}${text.slice(stop + end.length)}`.replace(/\n{3,}/g, "\n\n");
+  return { block, rest };
+}
+
+/** Drop lines from the bottom of a marked block until it fits, keeping the heading. */
+function shrinkMarked(block, room) {
+  if (!block || room <= 0) return "";
+  if (block.length <= room) return block;
+  const lines = block.split("\n");
+  const end = lines[lines.length - 1];
+  const mid = lines.slice(1, -1);
+  while (mid.length > 0) {
+    mid.pop();
+    const candidate = [lines[0], ...mid, end].join("\n");
+    if (candidate.length <= room) return candidate;
+  }
+  const markers = [lines[0], end].join("\n");
+  if (markers.length <= room) return markers;
+  return lines[0].slice(0, room);
+}
+
 export function fitTaskDescription(text, max = 2000) {
   const full = String(text || "");
   if (full.length <= max) return full;
-  const medAt = full.lastIndexOf("\n\nMedication history\n");
-  let med = medAt >= 0 ? full.slice(medAt + 2) : "";
-  const core = medAt >= 0 ? full.slice(0, medAt) : full;
+  const safetyCut = takeMarked(full, SAFETY_START, SAFETY_END);
+  const contextCut = takeMarked(safetyCut.rest, CONTEXT_START, CONTEXT_END);
+  let safety = safetyCut.block;
+  let context = contextCut.block;
+  const working = contextCut.rest;
+  const medAt = working.lastIndexOf("\n\nMedication history\n");
+  let med = medAt >= 0 ? working.slice(medAt + 2) : "";
+  const core = medAt >= 0 ? working.slice(0, medAt) : working;
   const flag = core.match(FLAG_LINE)?.[0] || "";
   const meta = core.match(META_LINE)?.[0] || "";
   let head = core;
   if (flag) head = head.replace(flag, "");
   if (meta) head = head.replace(meta, "");
   head = head.replace(/\n{3,}/g, "\n\n").trim();
-  // Keep the red-flag line and the model/prompt line whole. Shorten the
-  // medication block next, then the synopsis, until the fallback fits.
-  const must = glue([flag, meta]);
-  let room = max - must.length - (must && med ? 2 : 0);
-  if (room < 0) return must.slice(0, max);
-  if (med.length > room) med = med.slice(0, room).trimEnd();
-  const withMed = glue([flag, meta, med]);
-  room = max - withMed.length - (head ? 2 : 0);
-  if (room < 0) return withMed.slice(0, max);
-  if (head.length > room) head = head.slice(0, room).trimEnd();
-  const out = glue([flag, head, meta, med]);
+
+  // Sacrifice the synopsis first, then chart medication history, then
+  // context from the bottom, then safety facts from the bottom. Allergies
+  // stay above pregnancy, medicines, and the later safety lines.
+  const shorten = (block, room) => {
+    if (!block || room <= 0) return "";
+    if (block.length <= room) return block;
+    return block.slice(0, room).trimEnd();
+  };
+  const build = () => glue([flag, safety, context, head, meta, med]);
+  if (build().length <= max) return build();
+
+  let rest = glue([flag, safety, context, meta, med]);
+  let room = max - rest.length - (head ? 2 : 0);
+  head = shorten(head, room);
+  if (build().length <= max) return build();
+
+  head = "";
+  rest = glue([flag, safety, context, meta]);
+  room = max - rest.length - (med ? 2 : 0);
+  med = shorten(med, room);
+  if (build().length <= max) return build();
+
+  med = "";
+  rest = glue([flag, safety, meta]);
+  room = max - rest.length - (context ? 2 : 0);
+  context = shrinkMarked(context, room);
+  if (build().length <= max) return build();
+
+  context = "";
+  rest = glue([flag, meta]);
+  room = max - rest.length - (safety ? 2 : 0);
+  safety = shrinkMarked(safety, room);
+  const out = build();
   return out.length <= max ? out : out.slice(0, max);
 }
 

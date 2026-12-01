@@ -49,14 +49,39 @@ test("a POST with no Origin is rejected and a GET probe is not", () => {
 
 test("spry messages are capped and a basics line is kept", () => {
   const long = "a".repeat(5000);
-  const many = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `note ${i} ${long}` }));
+  const many = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `note ${i} ${long}` }));
+  many.unshift({ role: "user", content: "Allergies: penicillin rash UNIQUE_EARLY" });
   many.unshift({ role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." });
   const out = normalizeSpryMessages(many);
   assert.equal(out.length, SPRY_INPUT.maxMessages);
   assert.equal(out[0].content.startsWith("Visit basics"), true);
+  assert.match(out.map((m) => m.content).join("\n"), /UNIQUE_EARLY/);
+  assert.match(out.map((m) => m.content).join("\n"), /Earlier answers from this visit/);
   const user = out.find((m) => m.role === "user" && !m.content.startsWith("Visit basics"));
   assert.ok(user.content.length <= SPRY_INPUT.maxUserChars);
   assert.ok(SPRY_INPUT.maxTokens < 1200);
+  const short = normalizeSpryMessages([
+    { role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." },
+    { role: "assistant", content: "How long?" },
+  ]);
+  assert.equal(short.length, 2);
+  assert.doesNotMatch(short.map((m) => m.content).join("\n"), /Earlier answers/);
+
+  const longVisit = [
+    { role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." },
+    { role: "assistant", content: "Any kidney or liver disease?\n[CHECK: Kidney disease | Liver disease]" },
+    { role: "user", content: "no" },
+    { role: "assistant", content: "Any drug allergies, and what happens?\n[OPTIONS: No known drug allergies | Not sure]" },
+    { role: "user", content: "penicillin rash" },
+  ];
+  for (let i = 0; i < 40; i++) {
+    longVisit.push({ role: "assistant", content: `Later question ${i}?` });
+    longVisit.push({ role: "user", content: `later ${i}` });
+  }
+  const digested = normalizeSpryMessages(longVisit).map((m) => m.content).join("\n");
+  assert.match(digested, /Any kidney or liver disease\? — no/);
+  assert.match(digested, /Any drug allergies, and what happens\? — penicillin rash/);
+  assert.doesNotMatch(digested, /\[CHECK:|\[OPTIONS:/);
 });
 
 test("server basics replace a client-typed age", () => {

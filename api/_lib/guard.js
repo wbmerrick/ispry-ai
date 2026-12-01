@@ -88,15 +88,71 @@ const GATE_STOP = "We cannot continue this intake.";
 export const GUEST_PREVIEW_TURNS = 0;
 
 /**
- * Spry input budget. A visit is a handful of short answers plus one synopsis,
- * so the old 24 × 4,000 window was far larger than a real intake.
+ * Spry input budget. Chart facts add several taps, so the window is wide
+ * enough for that interview. Anything older is folded into one user line
+ * so the synopsis still sees it. Each message is still capped.
  */
 export const SPRY_INPUT = {
-  maxMessages: 16,
+  maxMessages: 32,
   maxUserChars: 1500,
   maxAssistantChars: 3500,
   maxTokens: 900,
 };
+
+const EARLIER_PREFIX = "Earlier answers from this visit, still true:\n";
+
+function oneLine(text, max) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+/** The question Spry asked, without tap-answer tokens, so a later "no" still has a subject. */
+function questionExcerpt(text) {
+  const cleaned = String(text || "")
+    .replace(/\[[A-Za-z]+(?::[^\]]*)?\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const sentences = cleaned.split(/(?<=[.?!])\s+/).filter(Boolean);
+  const question = [...sentences].reverse().find((s) => s.includes("?")) || sentences[sentences.length - 1];
+  return oneLine(question, 180);
+}
+
+function earlierPairs(all, inTail, basics) {
+  const pairs = [];
+  for (let i = 0; i < all.length; i++) {
+    const message = all[i];
+    if (inTail.has(message) || message.role !== "user" || message === basics) continue;
+    const answer = oneLine(message.content, 240);
+    if (!answer) continue;
+    let question = "";
+    for (let j = i - 1; j >= 0; j--) {
+      if (all[j].role !== "assistant") continue;
+      question = questionExcerpt(all[j].content);
+      break;
+    }
+    pairs.push(question ? `${question} — ${answer}` : answer);
+  }
+  return pairs;
+}
+
+function fitPairs(pairs, room) {
+  const lines = [];
+  let used = 0;
+  for (const pair of pairs) {
+    const gap = lines.length ? 1 : 0;
+    if (used + gap + pair.length <= room) {
+      lines.push(pair);
+      used += gap + pair.length;
+      continue;
+    }
+    const left = room - used - gap;
+    if (!lines.length && left > 20) lines.push(oneLine(pair, left));
+    break;
+  }
+  return lines.join("\n");
+}
 
 /** Keep a visit-basics line if the tail slice would drop it. Truncate each message. */
 export function normalizeSpryMessages(incoming) {
@@ -109,12 +165,30 @@ export function normalizeSpryMessages(incoming) {
         m.role === "assistant" ? SPRY_INPUT.maxAssistantChars : SPRY_INPUT.maxUserChars,
       ),
     }));
-  const basics = all.find((m) => m.role === "user" && parseVisitBasics(m.content));
-  let tail = all.slice(-SPRY_INPUT.maxMessages);
+  const max = SPRY_INPUT.maxMessages;
+  const basics = all.find((m) => m.role === "user" && parseVisitBasics(m.content)) || null;
+  if (all.length <= max) return all;
+
+  // One slot holds the digest of answers that no longer fit.
+  const keepTail = max - 1;
+  let tail = all.slice(-keepTail);
   if (basics && !tail.includes(basics)) {
-    tail = [basics, ...tail.slice(-(SPRY_INPUT.maxMessages - 1))];
+    tail = [basics, ...all.slice(-(keepTail - 1))];
   }
-  return tail;
+  const inTail = new Set(tail);
+  const earlier = earlierPairs(all, inTail, basics);
+  if (!earlier.length) return tail.slice(-max);
+  const room = Math.max(0, SPRY_INPUT.maxUserChars - EARLIER_PREFIX.length);
+  const digest = {
+    role: "user",
+    content: EARLIER_PREFIX + fitPairs(earlier, room),
+  };
+  const body = (basics ? tail.filter((m) => m !== basics) : tail).slice(-(max - 1 - (basics ? 1 : 0)));
+  const out = [];
+  if (basics) out.push(basics);
+  out.push(digest);
+  out.push(...body);
+  return out.slice(-max);
 }
 
 /** Visit-basics line taken from the account row, not from the browser. */

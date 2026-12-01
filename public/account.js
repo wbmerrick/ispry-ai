@@ -1,6 +1,6 @@
 // iSpry.ai — account gate (Supabase email+password; magic-link fallback + local profile).
 // Profile fields: first_name, last_name, email, age, sex, in_tennessee (+ password for auth).
-// TODO(owner): confirm whether the chart needs sex at birth, another sex field, or date of birth on this form instead of age. The visit filing step still asks for date of birth. Sex here stays male or female, which is what this form stores today. Other is available when the visit is filed.
+// Account sex is sex at birth, stored as male or female. The visit filing form asks again, offers Other, and collects date of birth.
 // Recovery: forgot email (username = email) + forgot password via Supabase reset link.
 // Education chat is NOT stored here — only the account profile. Passwords never go in localStorage.
 (function (global) {
@@ -178,7 +178,7 @@
       '      <label class="f acct-span2" id="acctEmailWrap">Email<input name="email" type="email" autocomplete="email" required maxlength="120"></label>' +
       '      <label class="f acct-span2 acct-pw" id="acctPwWrap">Password<span class="acct-pw-row"><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required placeholder="At least 8 characters"><button type="button" class="acct-pw-show" id="acctPwShow" aria-pressed="false">Show</button></span></label>' +
       '      <label class="f acct-create-only">Age (years)<input name="age" type="number" inputmode="numeric" min="18" max="120"></label>' +
-      '      <label class="f acct-create-only">Sex<select name="sex"><option value="">Select</option><option value="male">Male (M)</option><option value="female">Female (F)</option></select></label>' +
+      '      <label class="f acct-create-only">Sex at birth<select name="sex"><option value="">Select</option><option value="male">Male (M)</option><option value="female">Female (F)</option></select></label>' +
       '      <label class="f acct-span2 acct-create-only">Physically in Tennessee now?<select name="in_tennessee"><option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label>' +
       '      <label class="f acct-span2 acct-otp" id="acctOtpWrap" hidden>Email code (optional)<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Only if your email shows a code"></label>' +
     "    </div>" +
@@ -591,7 +591,7 @@
     } else if (createMode) {
       title.textContent = "Start your iSpry account";
       lede.textContent =
-        "Name is for your chart. Email is your login. The password is at least 8 characters — use Show to check it. Age confirms you are 18 or older. Sex is the male or female value stored on the account. If neither fits, choose Other when the visit is filed. Tennessee is required because visits are only for people physically in the state. Date of birth is asked once, when the visit is filed.";
+        "Name is for your chart. Email is your login. The password is at least 8 characters — use Show to check it. Age confirms you are 18 or older. Sex at birth is the male or female value stored on the account. If neither fits, choose Other when the visit is filed. Tennessee is required because visits are only for people physically in the state. Date of birth is asked once, when the visit is filed.";
       toggle.textContent = "I already have an account — sign in";
     } else {
       title.textContent = "Sign in to iSpry";
