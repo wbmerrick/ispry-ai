@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261130b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261130b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261130b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261130b"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261130c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261130c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261130c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261130c"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -103,7 +103,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
     .filter((line) => !line.trim().startsWith("#"))
     .join("\n");
   const vtt = await readFile(path.join(publicDir, "media", "how-ispry-works.vtt"), "utf8");
-  assert.match(narration, /SAY: I Spry dot A\. I\. In an emergency, call 9 1 1\./);
+  assert.match(narration, /SAY: I Spry dot AI\. In an emergency, call 9 1 1\./);
   assert.match(vtt, /ispry\.ai\./);
   assert.match(vtt, /In an emergency, call 9 1 1\./);
   assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}`, /not a diagnosis/i);

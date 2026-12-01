@@ -11,7 +11,8 @@ if it does not, cut words. Do not raise speed.
 "9 1 1" and "9 8 8" are spelled so they are not spoken as whole numbers.
 A SAY: line, when present, is what Kokoro speaks. The paragraph under it
 stays the caption and the transcript, so "ispry.ai" can be said
-"I Spry dot A. I." without changing the spelling on screen.
+"I Spry dot AI." (one flowing "A-I", not "A." then "I.") without
+changing the spelling on screen.
 
 Music: original bed synthesized in music_bed(). No third-party recording,
 sample library, or composition. Written for this film. No royalty.
