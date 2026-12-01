@@ -88,15 +88,18 @@ const GATE_STOP = "We cannot continue this intake.";
 export const GUEST_PREVIEW_TURNS = 0;
 
 /**
- * Spry input budget. A visit is a handful of short answers plus one synopsis,
- * so the old 24 × 4,000 window was far larger than a real intake.
+ * Spry input budget. Chart facts add several taps, so the window is wide
+ * enough for that interview. Anything older is folded into one user line
+ * so the synopsis still sees it. Each message is still capped.
  */
 export const SPRY_INPUT = {
-  maxMessages: 16,
+  maxMessages: 32,
   maxUserChars: 1500,
   maxAssistantChars: 3500,
   maxTokens: 900,
 };
+
+const EARLIER_PREFIX = "Earlier answers from this visit, still true: ";
 
 /** Keep a visit-basics line if the tail slice would drop it. Truncate each message. */
 export function normalizeSpryMessages(incoming) {
@@ -109,12 +112,35 @@ export function normalizeSpryMessages(incoming) {
         m.role === "assistant" ? SPRY_INPUT.maxAssistantChars : SPRY_INPUT.maxUserChars,
       ),
     }));
-  const basics = all.find((m) => m.role === "user" && parseVisitBasics(m.content));
-  let tail = all.slice(-SPRY_INPUT.maxMessages);
+  const max = SPRY_INPUT.maxMessages;
+  const basics = all.find((m) => m.role === "user" && parseVisitBasics(m.content)) || null;
+  if (all.length <= max) return all;
+
+  // One slot holds the digest of answers that no longer fit.
+  const keepTail = max - 1;
+  let tail = all.slice(-keepTail);
   if (basics && !tail.includes(basics)) {
-    tail = [basics, ...tail.slice(-(SPRY_INPUT.maxMessages - 1))];
+    tail = [basics, ...all.slice(-(keepTail - 1))];
   }
-  return tail;
+  const inTail = new Set(tail);
+  const earlier = [];
+  for (const message of all) {
+    if (inTail.has(message) || message.role !== "user" || message === basics) continue;
+    const text = message.content.replace(/\s+/g, " ").trim();
+    if (text) earlier.push(text);
+  }
+  if (!earlier.length) return tail.slice(-max);
+  const room = Math.max(0, SPRY_INPUT.maxUserChars - EARLIER_PREFIX.length);
+  const digest = {
+    role: "user",
+    content: EARLIER_PREFIX + earlier.join(" ").slice(0, room),
+  };
+  const body = (basics ? tail.filter((m) => m !== basics) : tail).slice(-(max - 1 - (basics ? 1 : 0)));
+  const out = [];
+  if (basics) out.push(basics);
+  out.push(digest);
+  out.push(...body);
+  return out.slice(-max);
 }
 
 /** Visit-basics line taken from the account row, not from the browser. */

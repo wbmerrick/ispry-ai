@@ -4,7 +4,7 @@
 // model request. Clinical lines Spry gathered stay in the synopsis and are
 // copied into labeled sections. Everything is patient-reported, not verified.
 
-import { screenRedFlags } from "./red-flags.js";
+import { mergeRedFlagScreens, screenHistoryList, screenRedFlags, stripWarningSection } from "./red-flags.js";
 
 export const SAFETY_START = "Patient-reported safety facts (not verified):";
 export const SAFETY_END = "End of patient-reported safety facts.";
@@ -436,6 +436,20 @@ const REMOVED = "[removed]";
  * Clinical words stay. Age and sex in a Visit basics line stay.
  * A date, phone, email, street address, or labeled name/pharmacy/address line goes.
  */
+/**
+ * Story text can still stop a visit. Allergy and medication lists are past
+ * history unless the patient says the reaction is happening now.
+ */
+export function screenForFiling({ summary = "", intakeText = "", allergies = "", medications = "", ageYears } = {}) {
+  const story = screenRedFlags(
+    [stripWarningSection(summary), stripWarningSection(intakeText)].filter(Boolean).join("\n"),
+    { ageYears },
+  );
+  const listed = [allergies, medications].map((s) => String(s || "").trim()).filter(Boolean).join("\n");
+  if (!listed) return story;
+  return mergeRedFlagScreens(story, screenHistoryList(listed, { ageYears }));
+}
+
 export function redactIdentifiers(text) {
   let s = String(text ?? "");
   s = s.replace(

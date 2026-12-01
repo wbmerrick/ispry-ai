@@ -24,10 +24,10 @@ import { notifyPhysician } from "./_lib/notify.js";
 import { physicianStoreFailureText, recordCoveredVisit, reviewChartLine } from "./_lib/refund.js";
 import { noteIntakeFiled } from "./_lib/care-flow.js";
 import { alertRouteFailure } from "./_lib/alert.js";
-import { handoffPriority, redFlagChartLine, redFlagPatientMessage, screenRedFlags, stripWarningSection } from "./_lib/red-flags.js";
+import { handoffPriority, redFlagChartLine, redFlagPatientMessage } from "./_lib/red-flags.js";
 import { spryTaskMetaLine } from "./spry.js";
 import { fitTaskDescription, loadMedicationHistory, MED_HISTORY_UNAVAILABLE, medHistoryEnabled } from "./_lib/med-history.js";
-import { chartFactError, intakeChartSections } from "./_lib/chart-facts.js";
+import { chartFactError, intakeChartSections, screenForFiling } from "./_lib/chart-facts.js";
 
 const BASE = process.env.AKUTE_BASE_URL || "https://api.akutehealth.com/v1";
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -224,10 +224,14 @@ export default async function handler(req, res) {
   const age = (Date.now() - new Date(p.date_of_birth + "T12:00:00Z")) / 31557600000;
   // Screen the filed synopsis and the patient's own words. Warning-sign lines
   // in the synopsis are skipped so a standard "call 911 if" list does not block filing.
-  const flags = screenRedFlags(
-    [stripWarningSection(summary), stripWarningSection(intakeText), allergies, medications].filter(Boolean).join("\n"),
-    { ageYears: Number.isFinite(age) ? age : undefined },
-  );
+  // Allergy and medication lists are past reactions unless the patient says they are happening now.
+  const flags = screenForFiling({
+    summary,
+    intakeText,
+    allergies,
+    medications,
+    ageYears: Number.isFinite(age) ? age : undefined,
+  });
   if (flags.outcome === "emergency") {
     console.error("handoff red-flag emergency");
     return json(res, 409, {

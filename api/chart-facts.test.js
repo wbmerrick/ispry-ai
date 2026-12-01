@@ -8,6 +8,7 @@ import { spryTaskMetaLine, SPRY_PROMPT_VERSION, SPRY_SYSTEM_PROMPT } from "./spr
 import spry from "./spry.js";
 import handoff from "./handoff.js";
 import {
+  screenForFiling,
   RX_PATHWAYS,
   ageOn,
   chartFactError,
@@ -232,6 +233,33 @@ test("a shortened task keeps allergies ahead of the synopsis and lower safety li
   assert.ok(allergyAt >= 0 && pregAt > allergyAt);
 });
 
+test("a past allergy reaction does not block filing, and a reaction happening now still does", () => {
+  const past = screenForFiling({
+    summary: "Problem: Sore throat for two days.",
+    intakeText: "Sore throat since yesterday.",
+    allergies: "Penicillin — anaphylaxis",
+    medications: "ibuprofen",
+    ageYears: 38,
+  });
+  assert.notEqual(past.outcome, "emergency");
+  assert.ok(past.rules.includes("anaphylaxis-history"));
+  const now = screenForFiling({
+    summary: "Problem: Sore throat",
+    intakeText: "",
+    allergies: "My throat is closing right now",
+    medications: "",
+    ageYears: 38,
+  });
+  assert.equal(now.outcome, "emergency");
+  assert.ok(now.rules.includes("anaphylaxis"));
+  const story = screenForFiling({
+    summary: "I am pregnant and bleeding heavily.",
+    allergies: "No known drug allergies",
+    ageYears: 34,
+  });
+  assert.equal(story.outcome, "emergency");
+});
+
 test("direct identifiers are removed from model messages and clinical text stays", () => {
   const raw = [
     "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.",
@@ -279,6 +307,7 @@ test("the Spry prompt asks for chart facts and the model call strips identifiers
   assert.match(home, /name="pharmacy_name"/);
   assert.match(home, /name="callback_window"/);
   assert.match(home, /Best callback phone/);
+  assert.match(home, /history\.slice\(-48\)/);
   assert.match(home, /var payload = \{ messages: messagesForApi\(\) \}/);
   assert.match(home, /pharmacy_name: fd\.get\("pharmacy_name"\)/);
   assert.doesNotMatch(home, /payload\.pharmacy|payload\.date_of_birth|payload\.phone/);

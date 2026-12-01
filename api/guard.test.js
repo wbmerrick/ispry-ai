@@ -49,14 +49,23 @@ test("a POST with no Origin is rejected and a GET probe is not", () => {
 
 test("spry messages are capped and a basics line is kept", () => {
   const long = "a".repeat(5000);
-  const many = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `note ${i} ${long}` }));
+  const many = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `note ${i} ${long}` }));
+  many.unshift({ role: "user", content: "Allergies: penicillin rash UNIQUE_EARLY" });
   many.unshift({ role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." });
   const out = normalizeSpryMessages(many);
   assert.equal(out.length, SPRY_INPUT.maxMessages);
   assert.equal(out[0].content.startsWith("Visit basics"), true);
+  assert.match(out.map((m) => m.content).join("\n"), /UNIQUE_EARLY/);
+  assert.match(out.map((m) => m.content).join("\n"), /Earlier answers from this visit/);
   const user = out.find((m) => m.role === "user" && !m.content.startsWith("Visit basics"));
   assert.ok(user.content.length <= SPRY_INPUT.maxUserChars);
   assert.ok(SPRY_INPUT.maxTokens < 1200);
+  const short = normalizeSpryMessages([
+    { role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." },
+    { role: "assistant", content: "How long?" },
+  ]);
+  assert.equal(short.length, 2);
+  assert.doesNotMatch(short.map((m) => m.content).join("\n"), /Earlier answers/);
 });
 
 test("server basics replace a client-typed age", () => {

@@ -631,3 +631,61 @@ export function handoffPriority(screen, { sameDay = false } = {}) {
   if (screen?.outcome === "urgent" || sameDay) return "p1";
   return "p2";
 }
+
+/** Acute emergency rules that have a past-history twin. A list of old reactions uses the twin. */
+const EMERGENCY_TO_HISTORY = {
+  anaphylaxis: "anaphylaxis-history",
+  "suicidal-ideation": "suicide-history",
+};
+
+const LIST_HAPPENING_NOW =
+  /\b(?:right now|happening now|currently|today|tonight|this morning|this evening|can(?:not|'t)\s+breathe|call 911)\b/i;
+
+function packScreen(hits) {
+  const sorted = [...hits].sort((a, b) => RANK[b.outcome] - RANK[a.outcome] || a.id.localeCompare(b.id));
+  const outcome = highest(sorted);
+  return {
+    outcome,
+    channel: emergencyChannel(sorted),
+    hits: sorted,
+    rules: sorted.map((h) => h.id),
+  };
+}
+
+/** Combine screens. The same rule keeps the higher outcome. */
+export function mergeRedFlagScreens(...screens) {
+  const byId = new Map();
+  for (const screen of screens) {
+    for (const hit of screen?.hits || []) {
+      const prev = byId.get(hit.id);
+      if (!prev || RANK[hit.outcome] > RANK[prev.outcome]) byId.set(hit.id, hit);
+    }
+  }
+  return packScreen([...byId.values()]);
+}
+
+/**
+ * Screen a medication or allergy list. Those are past reactions unless the
+ * patient says the problem is happening now. "Penicillin — anaphylaxis"
+ * files as past anaphylaxis instead of stopping the visit.
+ */
+export function screenHistoryList(text, opts) {
+  const screen = screenRedFlags(text, opts);
+  const source = String(text || "");
+  if (!source.trim() || LIST_HAPPENING_NOW.test(source)) return screen;
+  const hits = [];
+  const seen = new Set();
+  for (const hit of screen.hits) {
+    let next = hit;
+    if (hit.outcome === "emergency") {
+      const twinId = EMERGENCY_TO_HISTORY[hit.id];
+      const rule = RED_FLAG_RULES.find((item) => item.id === twinId);
+      if (!rule) continue;
+      next = { id: rule.id, title: rule.title, outcome: rule.outcome, channel: rule.channel || null };
+    }
+    if (seen.has(next.id)) continue;
+    seen.add(next.id);
+    hits.push(next);
+  }
+  return packScreen(hits);
+}

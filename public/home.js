@@ -1257,9 +1257,11 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     for (var i = 0; i < history.length; i++) {
       if (history[i].role === "user" && /Visit basics/.test(history[i].content)) basicsIdx = i;
     }
-    var tail = history.slice(-16);
+    // Wider than the server window (SPRY_INPUT.maxMessages) so Spry still receives
+    // early answers and can fold them into the synopsis.
+    var tail = history.slice(-48);
     if (basicsIdx >= 0 && tail.indexOf(history[basicsIdx]) === -1) {
-      tail = [history[basicsIdx]].concat(tail.slice(-15));
+      tail = [history[basicsIdx]].concat(tail.slice(-47));
     }
     return tail;
   }
