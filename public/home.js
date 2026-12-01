@@ -180,6 +180,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         setTimeout(function(){ ask(resume); }, 0);
       }
     } else {
+      if (typeof discardChat === "function" && history && history.length) discardChat();
       if (chip){ chip.hidden = true; chip.classList.remove("on"); }
       if (openBtn) openBtn.style.display = "";
       setHint(hintForAccount(null));
@@ -1531,25 +1532,38 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (topic && Object.prototype.hasOwnProperty.call(TOPICS, topic)) track("topic", { topic: topic });
       ask(b.getAttribute("data-q"));
     });
-  document.getElementById("reset").addEventListener("click", function(){
-    stopSpeaking();
-    stopListening(false);
-    history = []; msgsEl.innerHTML = "";
-    try { sessionStorage.removeItem(CHAT_STORE); } catch (e) {}
-    resetIntakeFields();
-    unlockIntake();
-    activePathway = null;
-    educationSummary = "";
+  function discardChat(){
+    try { stopSpeaking(); } catch (e) {}
+    try { stopListening(false); } catch (e2) {}
+    history = [];
     synopsisText = "";
-    if (window.IspryAccount) window.IspryAccount.setPendingPathway(null);
-    try { resetPath(); } catch (e) {}
+    educationSummary = "";
+    humanVerified = false;
+    if (msgsEl) msgsEl.innerHTML = "";
+    try { sessionStorage.removeItem(CHAT_STORE); } catch (e3) {}
+    try { resetIntakeFields(); } catch (e4) {}
+    try { unlockIntake(); } catch (e5) {}
+    activePathway = null;
+    if (window.IspryAccount) {
+      try { window.IspryAccount.setPendingPathway(null); } catch (e6) {}
+    }
     if (chatShell) chatShell.classList.remove("on");
     if (idleStart) idleStart.classList.remove("hide");
+  }
+  document.getElementById("reset").addEventListener("click", function(){
+    discardChat();
+    try { resetPath(); } catch (e) {}
     syncAccountUi(window.IspryAccount ? window.IspryAccount.get() : null);
-    qIdle.focus();
+    if (qIdle) qIdle.focus();
   });
 
   function restoreChat(){
+    var acct = window.IspryAccount && window.IspryAccount.get && window.IspryAccount.get();
+    // A signed-out tab must not show the previous patient's intake.
+    if (!acct || !acct.first_name) {
+      try { sessionStorage.removeItem(CHAT_STORE); } catch (e) {}
+      return;
+    }
     var raw = "";
     try { raw = sessionStorage.getItem(CHAT_STORE) || ""; } catch (e) { return; }
     if (!raw || !window.IspryIntake) return;
@@ -1557,6 +1571,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     if (!snap) return;
     history = snap.messages.map(function(m){ return { role: m.role, content: m.content }; });
     intakeSent = !!snap.intakeSent;
+    synopsisText = window.IspryIntake.synopsisFromMessages(history) || "";
     // The httpOnly cookie may still be valid. If it is not, the next send
     // gets a fresh Turnstile token before showing an error.
     humanVerified = true;

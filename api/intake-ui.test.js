@@ -69,6 +69,22 @@ test("chart prefill reads sex and pregnancy from the chat and ignores unrelated 
   ]).pregnancy, "not_sure");
 
   assert.equal(ui.chartPrefill([
+    { role: "assistant", content: "Are you pregnant or breastfeeding?" },
+    { role: "user", content: "Not pregnant, but breastfeeding" },
+  ]).pregnancy, "breastfeeding");
+
+  assert.equal(ui.chartPrefill([
+    { role: "user", content: "Not sure if I'm pregnant or breastfeeding" },
+  ]).pregnancy, "");
+
+  const synopsis = ui.synopsisFromMessages([
+    { role: "assistant", content: "[SYNOPSIS]\nMost likely: a viral sore throat." },
+    { role: "assistant", content: "[READY]\nProblem: sore throat" },
+  ]);
+  assert.match(synopsis, /viral sore throat/);
+  assert.doesNotMatch(synopsis, /\[SYNOPSIS\]|\[READY\]/);
+
+  assert.equal(ui.chartPrefill([
     { role: "user", content: "My pregnancy test was negative and I have a sore throat." },
   ]).pregnancy, "");
 
@@ -118,6 +134,10 @@ test("the page wires chips, voice, pregnancy, and chat restore to those helpers"
   assert.match(home, /IspryIntake\.chartPrefill/);
   assert.match(home, /IspryIntake\.chatSnapshot/);
   assert.match(home, /ispry_chat_v1/);
+  assert.match(home, /synopsisFromMessages/);
+  assert.match(home, /function discardChat/);
+  const account = await readFile(path.join(root, "public", "account.js"), "utf8");
+  assert.match(account, /sessionStorage\.removeItem\("ispry_chat_v1"\)/);
   assert.match(home, /preg-live/);
   assert.match(home, /scrollIntoView/);
   assert.match(home, /inlineFieldMessage/);

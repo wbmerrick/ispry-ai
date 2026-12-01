@@ -65,16 +65,29 @@
   }
 
   function mapPregnancy(text) {
-    var s = String(text || "");
-    if (!s.trim()) return "";
-    var feeding = /breastfeed|breast[\s-]?feeding|\bnursing\b/i.test(s);
-    var notPreg = /not pregnant|no longer pregnant|neither/i.test(s);
-    if (notPreg && feeding) return "not_pregnant";
-    if (/pregnant and breastfeeding/i.test(s) || (/\bpregnant\b/i.test(s) && feeding && !notPreg)) return "both";
-    if (notPreg) return "not_pregnant";
-    if (feeding) return "breastfeeding";
-    if (/\bpregnant\b/i.test(s)) return "pregnant";
-    if (/^(not sure|unsure|i(?:'m| am) not sure)\b/i.test(s.trim())) return "not_sure";
+    var s = String(text || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    // A mixed or uncertain sentence is not a chart fact. Leave the field blank
+    // so the patient answers it, instead of filing the wrong status.
+    var exactUnsure = /^(?:not sure|unsure|i(?:'m| am) not sure)[.!]?$/i.test(s);
+    var unsure = /\b(?:not sure|unsure|uncertain|don'?t know|do not know)\b/i.test(s);
+    if (exactUnsure) return "not_sure";
+    if (unsure) return "";
+
+    var deniesPreg = /\b(?:not|no longer)\s+pregnant\b/i.test(s);
+    var deniesFeed = /\b(?:not|no longer)\s+(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s)
+      || /\bor\s+(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s);
+    if (/\bneither\b/i.test(s) || /not pregnant or breastfeeding/i.test(s) || (deniesPreg && deniesFeed)) {
+      return "not_pregnant";
+    }
+    var affirmsFeed = /\b(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s);
+    var affirmsPreg = /\bpregnant\b/i.test(s);
+    if (affirmsPreg && affirmsFeed && !deniesPreg && !deniesFeed) return "both";
+    // "Not pregnant, but breastfeeding" is breastfeeding, not "neither".
+    if (deniesPreg && affirmsFeed && !deniesFeed) return "breastfeeding";
+    if (deniesPreg) return "not_pregnant";
+    if (affirmsFeed && !affirmsPreg) return "breastfeeding";
+    if (affirmsPreg) return "pregnant";
     return "";
   }
 
@@ -111,6 +124,22 @@
       asked = false;
     });
     return { sex: sex, pregnancy: pregnancy };
+  }
+
+  /** Last Spry synopsis in the thread, so a reload can still file it to the chart. */
+  function synopsisFromMessages(messages) {
+    var found = "";
+    (Array.isArray(messages) ? messages : []).forEach(function (m) {
+      if (!m || m.role !== "assistant") return;
+      var text = String(m.content || "");
+      if (/\[(?:READY|MEMBER|EMERGENCY)\]/i.test(text)) return;
+      var synopsis = /\[SYNOPSIS\]/i.test(text);
+      var likely = /^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?Most likely\b/mi.test(text);
+      if (!synopsis && !likely) return;
+      var cleaned = text.replace(/\s*\[(?:SYNOPSIS|READY|MEMBER|EMERGENCY)\]\s*/gi, "\n").replace(/\s*\[(?:OPTIONS|CHECK)\b[^\]]*\]?\s*/gi, "\n").trim();
+      if (cleaned) found = cleaned;
+    });
+    return found;
   }
 
   function pregnancyFieldState(sex) {
@@ -270,6 +299,7 @@
     toggleCheck: toggleCheck,
     checkSendText: checkSendText,
     chartPrefill: chartPrefill,
+    synopsisFromMessages: synopsisFromMessages,
     pregnancyFieldState: pregnancyFieldState,
     callbackPhoneError: callbackPhoneError,
     inlineFieldMessage: inlineFieldMessage,

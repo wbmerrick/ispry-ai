@@ -1427,6 +1427,8 @@
   function signOut() {
     clearLocal();
     setPendingProfile(null);
+    // The intake transcript is clinical. It must not survive sign-out in this tab.
+    try { sessionStorage.removeItem("ispry_chat_v1"); } catch (e) {}
     if (sb) {
       try {
         sb.auth.signOut();
