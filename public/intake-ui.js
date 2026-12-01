@@ -74,14 +74,14 @@
     if (exactUnsure) return "not_sure";
     if (unsure) return "";
 
-    var deniesPreg = /\b(?:not|no longer)\s+pregnant\b/i.test(s);
-    var deniesFeed = /\b(?:not|no longer)\s+(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s)
+    var deniesPreg = /\b(?:not|no longer|isn'?t|aren'?t)\s+pregnant\b/i.test(s);
+    var deniesFeed = /\b(?:not|no|no longer|isn'?t|aren'?t)\s+(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s)
       || /\bor\s+(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s);
     if (/\bneither\b/i.test(s) || /not pregnant or breastfeeding/i.test(s) || (deniesPreg && deniesFeed)) {
       return "not_pregnant";
     }
-    var affirmsFeed = /\b(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s);
-    var affirmsPreg = /\bpregnant\b/i.test(s);
+    var affirmsFeed = /\b(?:breast[\s-]?feeding|breastfeeding|nursing)\b/i.test(s) && !deniesFeed;
+    var affirmsPreg = /\bpregnant\b/i.test(s) && !deniesPreg;
     if (affirmsPreg && affirmsFeed && !deniesPreg && !deniesFeed) return "both";
     // "Not pregnant, but breastfeeding" is breastfeeding, not "neither".
     if (deniesPreg && affirmsFeed && !deniesFeed) return "breastfeeding";

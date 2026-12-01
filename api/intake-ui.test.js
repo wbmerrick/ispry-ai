@@ -76,6 +76,13 @@ test("chart prefill reads sex and pregnancy from the chat and ignores unrelated 
   assert.equal(ui.chartPrefill([
     { role: "user", content: "Not sure if I'm pregnant or breastfeeding" },
   ]).pregnancy, "");
+  assert.equal(ui.chartPrefill([
+    { role: "assistant", content: "Are you pregnant or breastfeeding?" },
+    { role: "user", content: "I'm not breastfeeding" },
+  ]).pregnancy, "");
+  assert.equal(ui.chartPrefill([
+    { role: "user", content: "No longer breastfeeding" },
+  ]).pregnancy, "");
 
   const synopsis = ui.synopsisFromMessages([
     { role: "assistant", content: "[SYNOPSIS]\nMost likely: a viral sore throat." },
