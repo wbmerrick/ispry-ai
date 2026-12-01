@@ -11,7 +11,7 @@ Every filed intake adds one non-clinical line:
 `Spry metadata (non-clinical): model <id>; prompt <version>; prompt_sha256 <hex>.`
 
 - **Model id** — the gateway model that actually wrote the reply (`X-Spry-Model` on the Spry response). The browser sends it back as `spry_model`. The server keeps it only if it is one of `SPRY_MODELS` in `api/spry.js`. Anything else is replaced with the first model in that list, which is the one Spry tries first.
-- **Prompt version** — the constant `SPRY_PROMPT_VERSION` (`spry-intake-2026-11-28`). Bump it when the instructions change.
+- **Prompt version** — the constant `SPRY_PROMPT_VERSION` (`spry-intake-2026-12-01`). Bump it when the instructions change.
 - **Hash** — SHA-256 of the system prompt string Spry sends. An edit that forgets the version bump still changes this hash.
 
 The line is not a diagnosis. It is not copied into the physician email. Resend has no BAA, so that email stays free of symptoms, rule names, and this is not a place for chart text.

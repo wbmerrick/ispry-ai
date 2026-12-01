@@ -27,6 +27,7 @@ import { alertRouteFailure } from "./_lib/alert.js";
 import { handoffPriority, redFlagChartLine, redFlagPatientMessage, screenRedFlags, stripWarningSection } from "./_lib/red-flags.js";
 import { spryTaskMetaLine } from "./spry.js";
 import { fitTaskDescription, loadMedicationHistory, MED_HISTORY_UNAVAILABLE, medHistoryEnabled } from "./_lib/med-history.js";
+import { chartFactError, intakeChartSections } from "./_lib/chart-facts.js";
 
 const BASE = process.env.AKUTE_BASE_URL || "https://api.akutehealth.com/v1";
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -183,7 +184,19 @@ export default async function handler(req, res) {
     phone: clean(b.phone, 20).replace(/\D/g, "").slice(-10),
   };
   const summary = clean(b.summary, 6000);
+  const intakeText = clean(b.intake_text, 6000);
   const pathway = clean(b.pathway, 40).toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  const allergies = clean(b.allergies, 500);
+  const medications = clean(b.medications, 800);
+  const pregnancy = ["not_pregnant", "pregnant", "breastfeeding", "both", "not_sure"].includes(b.pregnancy)
+    ? b.pregnancy
+    : "";
+  const pharmacyName = clean(b.pharmacy_name, 120);
+  const pharmacyCity = clean(b.pharmacy_city, 120);
+  const pharmacyPhone = clean(b.pharmacy_phone, 20).replace(/\D/g, "").slice(-10);
+  const callbackWindow = ["morning", "afternoon", "evening", "anytime"].includes(b.callback_window)
+    ? b.callback_window
+    : "";
   // "book" is the included member visit (no Stripe charge). It is explicit so a
   // pathway label cannot turn a paid visit into a free one, and it cannot be
   // implied by omitting `after` once a pathway is set. The server still checks
@@ -209,11 +222,10 @@ export default async function handler(req, res) {
     return json(res, 400, { error: "Use the email on your iSpry account." });
   }
   const age = (Date.now() - new Date(p.date_of_birth + "T12:00:00Z")) / 31557600000;
-  const intakeText = clean(b.intake_text, 6000);
   // Screen the filed synopsis and the patient's own words. Warning-sign lines
   // in the synopsis are skipped so a standard "call 911 if" list does not block filing.
   const flags = screenRedFlags(
-    [stripWarningSection(summary), stripWarningSection(intakeText)].filter(Boolean).join("\n"),
+    [stripWarningSection(summary), stripWarningSection(intakeText), allergies, medications].filter(Boolean).join("\n"),
     { ageYears: Number.isFinite(age) ? age : undefined },
   );
   if (flags.outcome === "emergency") {
@@ -233,6 +245,19 @@ export default async function handler(req, res) {
   if (!inTN) return json(res, 400, { error: "iSpry can only treat patients located in Tennessee at the time of the visit." });
   if (!consent) return json(res, 400, { error: "Please agree to the Telehealth consent to continue." });
   if (!summary) return json(res, 400, { error: "Missing Spry summary." });
+  const factError = chartFactError({
+    allergies,
+    medications,
+    sex: p.sex,
+    pregnancy,
+    pathway,
+    kind,
+    pharmacyName,
+    pharmacyCity,
+    pharmacyPhone,
+    callbackWindow,
+  });
+  if (factError) return json(res, 400, { error: factError });
 
   // Included visit and the checkout skip: file the synopsis for physician review
   // with no new charge only when membership is active or trialing.
@@ -340,11 +365,29 @@ export default async function handler(req, res) {
     const priority = handoffPriority(flags, { sameDay: urgency === "same-day" });
     const flagLine = redFlagChartLine(flags);
     const metaLine = spryTaskMetaLine(b.spry_model);
+    const chart = intakeChartSections({
+      summary,
+      intakeText,
+      sex: p.sex,
+      dateOfBirth: p.date_of_birth,
+      allergies,
+      medications,
+      pregnancy,
+      pharmacyName,
+      pharmacyCity,
+      pharmacyPhone,
+      callbackPhone: p.phone,
+      callbackWindow,
+      pathway,
+      kind,
+    });
     const titleFlag = flags.outcome === "urgent" ? " — URGENT RED FLAG" : flags.outcome === "advisory" ? " — RED FLAG" : "";
     const title = `iSpry intake review${pathway ? ` — ${pathway}` : ""}${problem ? ` — ${problem}` : ""}${urgency === "same-day" ? " — SAME DAY" : ""}${titleFlag}${overCap ? " — OVER 3-VISIT CAP" : ""}`;
     const plain =
       "Spry AI intake — synopsis / differential for physician review (patient-reported, not verified)\n" +
       (flagLine ? `${flagLine}\n` : "") +
+      `${chart.safetyPlain}\n\n` +
+      `${chart.contextPlain}\n\n` +
       lines.map((l) => `- ${l.replace(/^[-*•]\s*/, "")}`).join("\n") +
       pathwayLine +
       `\nLocated in Tennessee: confirmed. Telehealth consent: accepted ${consentAt} (consent version ${CONSENT_VERSION}). SMS opt-in: ${smsOptIn ? "yes" : "no"}.` +
@@ -362,6 +405,8 @@ export default async function handler(req, res) {
     const html =
       `<div><b>Spry AI intake — synopsis / differential for physician review (patient-reported, not verified)</b></div>` +
       (flagLine ? `<div><b>${esc(flagLine)}</b></div>` : "") +
+      chart.safetyHtml +
+      chart.contextHtml +
       `<ul>${lines.map((l) => `<li>${esc(l.replace(/^[-*•]\s*/, ""))}</li>`).join("")}</ul>` +
       (reported
         ? `<div>${esc(reported)}</div>`
@@ -420,7 +465,7 @@ export default async function handler(req, res) {
       },
       {
         task: title,
-        description: med.plain ? fitTaskDescription(plain, 2000) : plain.slice(0, 2000),
+        description: fitTaskDescription(plain, 2000),
         patient_id: patientId,
       },
       { task: title, patient_id: patientId },

@@ -136,7 +136,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   });
   var chatDock = document.getElementById("chatDock");
   var intakeHint = document.getElementById("intakeHint");
-  var INTAKE_HINT = "Free account first — then Ask Spry. Age, sex, and Tennessee are collected there. Leave name and birthdate out of chat.";
+  var INTAKE_HINT = "Free account first — then Ask Spry. Age, sex at birth, and Tennessee are collected there. Leave name and birthdate out of chat.";
   function storedOffer(){
     try { return sessionStorage.getItem(OFFER_KEY) || ""; } catch (e) { return ""; }
   }
@@ -401,7 +401,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (intakeHint){
         intakeHint.textContent = hasAccount()
           ? "Please sign in to talk with Spry."
-          : "Create a free account to unlock Spry. Age, sex, and Tennessee are collected there.";
+          : "Create a free account to unlock Spry. Age, sex at birth, and Tennessee are collected there.";
         intakeHint.classList.add("err");
       }
       return false;
@@ -426,7 +426,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (intakeHint){
         if (v.loc === "no") intakeHint.textContent = "iSpry care is for patients physically in Tennessee — update that on your account.";
         else if (Number.isFinite(v.age) && v.age < 18) intakeHint.textContent = "iSpry membership is for adults 18 and older.";
-        else intakeHint.textContent = "Start your iSpry account first — age, sex, and Tennessee are collected there.";
+        else intakeHint.textContent = "Start your iSpry account first — age, sex at birth, and Tennessee are collected there.";
         intakeHint.classList.add("err");
       }
       return false;
@@ -992,9 +992,21 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         '<label class="f">First name<input type="text" name="first_name" autocomplete="given-name" required maxlength="60"></label>' +
         '<label class="f">Last name<input type="text" name="last_name" autocomplete="family-name" required maxlength="60"></label>' +
         '<label class="f">Date of birth<input type="date" name="date_of_birth" autocomplete="bday" required></label>' +
-        '<label class="f">Sex<select name="sex" required><option value="">Select</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>' +
+        '<label class="f">Sex at birth<select name="sex" required><option value="">Select</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>' +
         '<label class="f">Email<input type="email" name="email" autocomplete="email" required maxlength="120"></label>' +
-        '<label class="f">Mobile phone<input type="tel" name="phone" autocomplete="tel-national" required pattern="[0-9()\\-\\s.+]{10,16}"></label>' +
+        '<label class="f">Best callback phone<input type="tel" name="phone" autocomplete="tel-national" required pattern="[0-9()\\-\\s.+]{10,16}"></label>' +
+      '</div>' +
+      '<h3>For your physician</h3>' +
+      '<p class="note" style="margin:0">Patient-reported, not verified. This form goes on your chart. It is not sent to Spry.</p>' +
+      '<label class="f preg-wrap" hidden>Pregnancy and breastfeeding<select name="pregnancy"><option value="">Select</option><option value="not_pregnant">Not pregnant or breastfeeding</option><option value="pregnant">Pregnant</option><option value="breastfeeding">Breastfeeding</option><option value="both">Pregnant and breastfeeding</option><option value="not_sure">Not sure</option></select></label>' +
+      '<label class="f">Drug allergies and the reaction<textarea name="allergies" required maxlength="500" placeholder="Example: penicillin — rash. Or: No known drug allergies"></textarea></label>' +
+      '<label class="f">Current medicines, including OTC and supplements<textarea name="medications" required maxlength="800" placeholder="Example: sertraline 50 mg, ibuprofen, vitamin D. Or: None"></textarea></label>' +
+      '<label class="f">Best time for a callback<select name="callback_window" required><option value="">Select</option><option value="morning">Morning (about 8am to noon)</option><option value="afternoon">Afternoon (about noon to 5pm)</option><option value="evening">Evening (about 5pm to 8pm)</option><option value="anytime">Anytime</option></select></label>' +
+      '<p class="note pharmacy-note" style="margin:0">Preferred pharmacy, so a prescription can be sent if your physician prescribes.</p>' +
+      '<div class="grid2">' +
+        '<label class="f">Pharmacy name<input type="text" name="pharmacy_name" autocomplete="organization" maxlength="120"></label>' +
+        '<label class="f">Pharmacy city or address<input type="text" name="pharmacy_city" autocomplete="address-level2" maxlength="120"></label>' +
+        '<label class="f">Pharmacy phone<input type="tel" name="pharmacy_phone" autocomplete="tel" inputmode="tel" maxlength="20"></label>' +
       '</div>' +
       '<label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>' +
       '<label class="chk"><input type="checkbox" name="in_tennessee" required><span>I will be physically located in Tennessee during my visit.</span></label>' +
@@ -1012,6 +1024,42 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (acct.sex) f.sex.value = acct.sex;
       if (acct.in_tennessee) f.in_tennessee.checked = true;
     }
+    var pregWrap = f.querySelector(".preg-wrap");
+    var preg = f.querySelector("[name=pregnancy]");
+    function syncSexFields(){
+      var show = f.sex.value === "female" || f.sex.value === "other";
+      pregWrap.hidden = !show;
+      preg.required = show;
+      if (!show) preg.value = "";
+    }
+    f.sex.addEventListener("change", syncSexFields);
+    syncSexFields();
+    // Keep in sync with RX_PATHWAYS and formsKind in the handoff API.
+    function visitMayPrescribe(pathwayId, summary){
+      var ids = { "weight-loss": 1, ed: 1, refill: 1, uti: 1, "sore-throat": 1, sinus: 1, "hair-loss": 1, sick: 1 };
+      if (ids[pathwayId]) return true;
+      var lines = String(summary || "").split(/\n+/);
+      function tagged(label){
+        var re = new RegExp("^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*)?(?:\\*\\*|__)?" + label + ":", "i");
+        return lines.filter(function(l){ return re.test(l); });
+      }
+      var problem = tagged("Problem");
+      var landed = problem.length ? problem[problem.length - 1] : (tagged("Most likely").slice(-1)[0] || "");
+      if (/\b(weight[- ]?(loss|management)|obes\w*|overweight|glp-?1|semaglutide|tirzepatide|wegovy|zepbound|ozempic|mounjaro)\b/i.test(landed)) return true;
+      if (/\b(erectile|erections?|impotence|sildenafil|tadalafil|viagra|cialis)\b/i.test(landed)) return true;
+      if (/\b(refill\w*|renew\w*)\b/i.test(landed)) return true;
+      return false;
+    }
+    var prescribe = visitMayPrescribe(pathwayId, clean);
+    ["pharmacy_name", "pharmacy_city", "pharmacy_phone"].forEach(function(name){
+      f[name].required = prescribe;
+    });
+    var pharmacyNote = f.querySelector(".pharmacy-note");
+    if (pharmacyNote) {
+      pharmacyNote.textContent = prescribe
+        ? "Preferred pharmacy. Name, city, and phone are required so a prescription can be sent."
+        : "Preferred pharmacy. Optional for this visit. Add it if you want a prescription sent somewhere specific.";
+    }
     f.addEventListener("submit", async function(e){
       e.preventDefault();
       errEl.style.display = "none";
@@ -1019,6 +1067,10 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       var body = {
         first_name: fd.get("first_name"), last_name: fd.get("last_name"), date_of_birth: fd.get("date_of_birth"),
         sex: fd.get("sex"), email: fd.get("email"), phone: fd.get("phone"), website: fd.get("website"),
+        allergies: fd.get("allergies"), medications: fd.get("medications"),
+        pregnancy: fd.get("pregnancy") || "",
+        pharmacy_name: fd.get("pharmacy_name"), pharmacy_city: fd.get("pharmacy_city"),
+        pharmacy_phone: fd.get("pharmacy_phone"), callback_window: fd.get("callback_window"),
         in_tennessee: !!fd.get("in_tennessee"), consent: !!fd.get("consent"), sms_opt_in: !!fd.get("sms_opt_in"),
         summary: clean,
         intake_text: history.filter(function(m){ return m.role === "user"; }).map(function(m){ return m.content; }).join("\n").slice(0, 6000),
