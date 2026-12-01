@@ -397,8 +397,8 @@ async function validate(manifest, mp4, vttPath) {
   if (/older review cutoff/i.test(html)) throw new Error("Older-cutoff note is still on the homepage");
   if (!transcript.includes(manifest.scenes[0].text)) throw new Error("Transcript does not include the narration");
   const end = manifest.scenes.find((scene) => scene.id === "end");
-  if (!end || !/I Spry dot A\. I\./.test(end.say || "")) {
-    throw new Error('The URL must be spoken as "I Spry dot A. I."');
+  if (!end || !/I Spry dot AI\./.test(end.say || "")) {
+    throw new Error('The URL must be spoken as "I Spry dot AI." so the letters flow.');
   }
   const stage = await readFile(STAGE_TEMPLATE, "utf8");
   const narrationBody = narration
