@@ -180,6 +180,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         setTimeout(function(){ ask(resume); }, 0);
       }
     } else {
+      if (typeof discardChat === "function" && history && history.length) discardChat();
       if (chip){ chip.hidden = true; chip.classList.remove("on"); }
       if (openBtn) openBtn.style.display = "";
       setHint(hintForAccount(null));
@@ -344,7 +345,15 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     if (topic) applyTopic(topic);
   })();
-  var voiceReplies = localStorage.getItem("spry_voice") !== "0";
+  // Spoken replies send text to a speech service, so they stay off until the
+  // patient turns them on. Nothing in the site asks for them to start on.
+  // Screen readers still hear each finished reply from the live region.
+  var voiceReplies = false;
+  try {
+    voiceReplies = window.IspryIntake
+      ? window.IspryIntake.voiceEnabled(localStorage.getItem("spry_voice"))
+      : localStorage.getItem("spry_voice") === "1";
+  } catch (e) { voiceReplies = false; }
   var lastAskVoice = false;
   var speaking = false;
   var speakGen = 0;
@@ -485,7 +494,10 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     if (!speakerBtn) return;
     speakerBtn.classList.toggle("speak-on", voiceReplies);
     speakerBtn.setAttribute("aria-pressed", voiceReplies ? "true" : "false");
-    speakerBtn.setAttribute("aria-label", voiceReplies ? "Spry voice on" : "Spry voice muted");
+    speakerBtn.setAttribute("aria-label", voiceReplies ? "Spry voice on" : "Spry voice off");
+    speakerBtn.setAttribute("title", voiceReplies
+      ? "Spry voice is on. Tap to turn spoken replies off."
+      : "Spry voice is off. Tap to turn spoken replies on.");
     var icon = document.getElementById("speakerIcon");
     if (icon) icon.innerHTML = voiceReplies ? SPEAKER_ON : SPEAKER_OFF;
   }
@@ -751,17 +763,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     return String(text || "").replace(OPT_RE, "\n").replace(/\s*\[(?:OPTIONS|CHECK)\b[^\]]*$/i, "").trim();
   }
   function parseOpts(text){
-    var m, last = null, re = new RegExp(OPT_RE.source, "gi");
-    while ((m = re.exec(String(text || "")))) last = m;
-    if (!last) return null;
-    var seen = {}, items = [];
-    last[2].split("|").forEach(function(s){
-      s = s.replace(/[*_`<>]/g, "").trim().slice(0, 60);
-      var k = s.toLowerCase();
-      if (s && !seen[k] && items.length < 8){ seen[k] = 1; items.push(s); }
-    });
-    if (!items.length) return null;
-    return { multi: last[1].toUpperCase() === "CHECK" && items.length > 1, items: items };
+    return window.IspryIntake ? window.IspryIntake.parseQuick(text) : null;
   }
   function clearQuick(){
     var old = msgsEl.querySelectorAll(".quick");
@@ -769,40 +771,10 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   }
   function renderQuick(o){
     clearQuick();
-    if (!o || locked) return false;
-    var box = document.createElement("div");
-    box.className = "quick";
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", o.multi ? "Tap all that apply, then Send" : "Tap an answer");
-    function mk(label, cls){
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "qbtn" + (cls ? " " + cls : ""); b.textContent = label;
-      box.appendChild(b); return b;
-    }
-    if (!o.multi){
-      o.items.forEach(function(label){
-        mk(label).addEventListener("click", function(){ ask(label); });
-      });
-    } else {
-      var hint = document.createElement("p");
-      hint.className = "quick-hint"; hint.textContent = "Tap all that apply, then Send.";
-      box.appendChild(hint);
-      var picks = [];
-      o.items.forEach(function(label){
-        var b = mk(label); b.setAttribute("aria-pressed", "false");
-        b.addEventListener("click", function(){
-          var on = b.getAttribute("aria-pressed") !== "true";
-          b.setAttribute("aria-pressed", on ? "true" : "false");
-          picks = on ? picks.concat(label) : picks.filter(function(x){ return x !== label; });
-          send.disabled = !picks.length;
-        });
-      });
-      mk("None of these", "qnone").addEventListener("click", function(){ ask("None of these"); });
-      var send = mk("Send", "qsend"); send.disabled = true;
-      send.addEventListener("click", function(){ if (picks.length) ask(picks.join(", ")); });
-    }
-    msgsEl.appendChild(box); scrollDown();
-    return true;
+    if (!o || locked || !window.IspryIntake) return false;
+    var shown = window.IspryIntake.renderQuick(msgsEl, o, function(text){ ask(text); });
+    if (shown) scrollDown();
+    return shown;
   }
   // Each bubble: a visually hidden speaker label + the message body. Streaming writes to
   // .msg-body only, so the label survives and screen readers know who said what.
@@ -975,7 +947,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     var acct = window.IspryAccount ? window.IspryAccount.get() : null;
     var f = document.createElement("form");
-    f.className = "handoff"; f.setAttribute("autocomplete", "on"); f.noValidate = false;
+    f.className = "handoff"; f.setAttribute("autocomplete", "on"); f.noValidate = true;
     f.innerHTML =
       '<span class="mono">' + (included ? "Included member visit" : (afterHint ? (plan === "visit" ? "One-time visit · $49" : "Membership · $100/month") : "Intake complete")) + "</span>" +
       "<h2>" + (included ? "File this visit to your chart" : (afterHint ? "File to your chart, then pay" : "Your chart takes it from here")) + "</h2>" +
@@ -993,12 +965,12 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         '<label class="f">Last name<input type="text" name="last_name" autocomplete="family-name" required maxlength="60"></label>' +
         '<label class="f">Date of birth<input type="date" name="date_of_birth" autocomplete="bday" required></label>' +
         '<label class="f">Sex at birth<select name="sex" required><option value="">Select</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>' +
+        '<label class="f preg-wrap" hidden>Pregnancy and breastfeeding<span class="preg-note">This is required for your chart. It sits with sex at birth.</span><select name="pregnancy"><option value="">Select</option><option value="not_pregnant">Not pregnant or breastfeeding</option><option value="pregnant">Pregnant</option><option value="breastfeeding">Breastfeeding</option><option value="both">Pregnant and breastfeeding</option><option value="not_sure">Not sure</option></select></label>' +
         '<label class="f">Email<input type="email" name="email" autocomplete="email" required maxlength="120"></label>' +
-        '<label class="f">Best callback phone<input type="tel" name="phone" autocomplete="tel-national" required pattern="[0-9()\\-\\s.+]{10,16}"></label>' +
+        '<label class="f">Best callback phone<input type="tel" name="phone" autocomplete="tel-national" required inputmode="tel" maxlength="16"></label>' +
       '</div>' +
       '<h3>For your physician</h3>' +
       '<p class="note" style="margin:0">Patient-reported, not verified. This form goes on your chart. It is not sent to Spry.</p>' +
-      '<label class="f preg-wrap" hidden>Pregnancy and breastfeeding<select name="pregnancy"><option value="">Select</option><option value="not_pregnant">Not pregnant or breastfeeding</option><option value="pregnant">Pregnant</option><option value="breastfeeding">Breastfeeding</option><option value="both">Pregnant and breastfeeding</option><option value="not_sure">Not sure</option></select></label>' +
       '<label class="f">Drug allergies and the reaction<textarea name="allergies" required maxlength="500" placeholder="Example: penicillin — rash. Or: No known drug allergies"></textarea></label>' +
       '<label class="f">Current medicines, including OTC and supplements<textarea name="medications" required maxlength="800" placeholder="Example: sertraline 50 mg, ibuprofen, vitamin D. Or: None"></textarea></label>' +
       '<label class="f">Best time for a callback<select name="callback_window" required><option value="">Select</option><option value="morning">Morning (about 8am to noon)</option><option value="afternoon">Afternoon (about noon to 5pm)</option><option value="evening">Evening (about 5pm to 8pm)</option><option value="anytime">Anytime</option></select></label>' +
@@ -1026,14 +998,64 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     var pregWrap = f.querySelector(".preg-wrap");
     var preg = f.querySelector("[name=pregnancy]");
-    function syncSexFields(){
-      var show = f.sex.value === "female" || f.sex.value === "other";
-      pregWrap.hidden = !show;
-      preg.required = show;
-      if (!show) preg.value = "";
+    function syncSexFields(fromUser){
+      var state = window.IspryIntake
+        ? window.IspryIntake.pregnancyFieldState(f.sex.value)
+        : { show: f.sex.value === "female" || f.sex.value === "other", required: f.sex.value === "female" || f.sex.value === "other" };
+      var wasHidden = pregWrap.hidden;
+      pregWrap.hidden = !state.show;
+      preg.required = state.required;
+      pregWrap.classList.toggle("preg-live", state.show);
+      if (!state.show) {
+        preg.value = "";
+        preg.classList.remove("is-invalid");
+        preg.removeAttribute("aria-invalid");
+      }
+      if (state.show && wasHidden && fromUser) {
+        try { pregWrap.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+        try { preg.focus(); } catch (e2) {}
+      }
     }
-    f.sex.addEventListener("change", syncSexFields);
-    syncSexFields();
+    f.sex.addEventListener("change", function(){ syncSexFields(true); });
+    var chatFacts = window.IspryIntake ? window.IspryIntake.chartPrefill(history) : { sex: "", pregnancy: "" };
+    if (!f.sex.value && chatFacts.sex) f.sex.value = chatFacts.sex;
+    syncSexFields(false);
+    if (chatFacts.pregnancy && !pregWrap.hidden) preg.value = chatFacts.pregnancy;
+    function clearFieldMarks(){
+      f.querySelectorAll(".is-invalid").forEach(function(el){
+        el.classList.remove("is-invalid");
+        el.removeAttribute("aria-invalid");
+      });
+      f.querySelectorAll(".field-msg").forEach(function(el){ el.remove(); });
+    }
+    function showInvalid(el){
+      if (!el) return;
+      var msg = el.validity && el.validity.customError && el.validationMessage
+        ? el.validationMessage
+        : (window.IspryIntake
+          ? window.IspryIntake.inlineFieldMessage(el.name)
+          : "Please complete this field.");
+      el.classList.add("is-invalid");
+      el.setAttribute("aria-invalid", "true");
+      var label = el.closest ? el.closest("label") : null;
+      if (label && !label.querySelector(".field-msg")) {
+        var note = document.createElement("span");
+        note.className = "field-msg";
+        note.setAttribute("role", "alert");
+        note.textContent = msg;
+        label.appendChild(note);
+      }
+      errEl.textContent = msg;
+      errEl.style.display = "block";
+      try { (label || el).scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+      try { el.focus(); } catch (e2) {}
+    }
+    f.addEventListener("input", function(){
+      if (f.phone) f.phone.setCustomValidity("");
+      clearFieldMarks();
+      errEl.style.display = "none";
+    });
+    f.addEventListener("change", function(){ clearFieldMarks(); errEl.style.display = "none"; });
     // Keep in sync with RX_PATHWAYS and formsKind in the handoff API.
     function visitMayPrescribe(pathwayId, summary){
       var ids = { "weight-loss": 1, ed: 1, refill: 1, uti: 1, "sore-throat": 1, sinus: 1, "hair-loss": 1, sick: 1 };
@@ -1062,7 +1084,13 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     f.addEventListener("submit", async function(e){
       e.preventDefault();
+      clearFieldMarks();
       errEl.style.display = "none";
+      if (window.IspryIntake && f.phone) f.phone.setCustomValidity(window.IspryIntake.callbackPhoneError(f.phone.value));
+      if (!f.checkValidity()) {
+        showInvalid(f.querySelector(":invalid"));
+        return;
+      }
       var fd = new FormData(f), btn = f.querySelector("button[type=submit]");
       var body = {
         first_name: fd.get("first_name"), last_name: fd.get("last_name"), date_of_birth: fd.get("date_of_birth"),
@@ -1265,6 +1293,58 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     return tail;
   }
+  // One Turnstile pass per browser session. Later turns send the httpOnly cookie.
+  var humanVerified = false;
+  var CHAT_STORE = "ispry_chat_v1";
+  function turnstileOn(){
+    return !!(window.IspryAccount && window.IspryAccount.turnstileEnabled && window.IspryAccount.turnstileEnabled());
+  }
+  function saveChat(){
+    if (!window.IspryIntake) return;
+    try {
+      var snap = window.IspryIntake.chatSnapshot({
+        messages: history,
+        intakeSent: intakeSent,
+        locked: locked
+      });
+      sessionStorage.setItem(CHAT_STORE, JSON.stringify(snap));
+    } catch (e) {}
+  }
+  async function postSpry(){
+    var attempt;
+    for (attempt = 0; attempt < 2; attempt++){
+      var payload = { messages: messagesForApi() };
+      var needToken = turnstileOn() && (!humanVerified || attempt > 0);
+      if (needToken) {
+        if (attempt > 0 && window.IspryAccount.turnstileReset) {
+          try { window.IspryAccount.turnstileReset("spry"); } catch (e) {}
+        }
+        var ts = await window.IspryAccount.turnstileToken();
+        if (!ts) {
+          if (attempt === 0) continue;
+          throw new Error("bot");
+        }
+        payload.turnstile_token = ts;
+      }
+      var r = await fetch("/api/spry", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: await authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      if (r.status === 403 && attempt === 0) {
+        var code = "";
+        try { code = (await r.clone().json()).error || ""; } catch (e2) {}
+        if (!code || code === "bot_check") {
+          humanVerified = false;
+          continue;
+        }
+      }
+      if (r.ok) humanVerified = true;
+      return r;
+    }
+    throw new Error("bot");
+  }
   async function ask(text, fromVoice, opts){
     opts = opts || {};
     text = (text || "").trim();
@@ -1287,6 +1367,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       history.push({ role: "user", content: text });
       history.push({ role: "assistant", content: "[EMERGENCY] " + spokenEarly });
       lockIntake();
+      saveChat();
       speakReply(spokenEarly);
       q.value = ""; autosize(q);
       qIdle.value = ""; autosize(qIdle);
@@ -1329,13 +1410,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     announce("Spry is replying.");
     var full = "";
     try {
-      var payload = { messages: messagesForApi() };
-      if (window.IspryAccount && window.IspryAccount.turnstileEnabled && window.IspryAccount.turnstileEnabled()) {
-        var ts = await window.IspryAccount.turnstileToken();
-        if (!ts) throw new Error("bot");
-        payload.turnstile_token = ts;
-      }
-      var r = await fetch("/api/spry", { method: "POST", headers: await authHeaders(), body: JSON.stringify(payload) });
+      var r = await postSpry();
       var gotModel = r.headers && r.headers.get && r.headers.get("X-Spry-Model");
       if (gotModel && /^[A-Za-z0-9./_-]{1,80}$/.test(gotModel)) spryModel = gotModel;
       if (r.status === 401) throw new Error("auth");
@@ -1358,6 +1433,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       }
       if (!full.trim()) throw new Error("empty");
       history.push({ role: "assistant", content: full });
+      saveChat();
       // Keep the options token in history (so Spry stays consistent) but out of everything
       // the patient reads, hears, or that is filed to the chart.
       var quick = parseOpts(full);
@@ -1426,6 +1502,11 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       announce(errMsg);
       history.pop();
       if (history.length === 0) intakeSent = false;
+      if (text && q && !String(q.value || "").trim()) {
+        q.value = text;
+        try { autosize(q); } catch (e3) {}
+      }
+      saveChat();
     } finally {
       if (!locked){
         busy = false;
@@ -1451,22 +1532,74 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (topic && Object.prototype.hasOwnProperty.call(TOPICS, topic)) track("topic", { topic: topic });
       ask(b.getAttribute("data-q"));
     });
-  document.getElementById("reset").addEventListener("click", function(){
-    stopSpeaking();
-    stopListening(false);
-    history = []; msgsEl.innerHTML = "";
-    resetIntakeFields();
-    unlockIntake();
-    activePathway = null;
-    educationSummary = "";
+  function discardChat(){
+    try { stopSpeaking(); } catch (e) {}
+    try { stopListening(false); } catch (e2) {}
+    history = [];
     synopsisText = "";
-    if (window.IspryAccount) window.IspryAccount.setPendingPathway(null);
-    try { resetPath(); } catch (e) {}
+    educationSummary = "";
+    humanVerified = false;
+    if (msgsEl) msgsEl.innerHTML = "";
+    try { sessionStorage.removeItem(CHAT_STORE); } catch (e3) {}
+    try { resetIntakeFields(); } catch (e4) {}
+    try { unlockIntake(); } catch (e5) {}
+    activePathway = null;
+    if (window.IspryAccount) {
+      try { window.IspryAccount.setPendingPathway(null); } catch (e6) {}
+    }
     if (chatShell) chatShell.classList.remove("on");
     if (idleStart) idleStart.classList.remove("hide");
+  }
+  document.getElementById("reset").addEventListener("click", function(){
+    discardChat();
+    try { resetPath(); } catch (e) {}
     syncAccountUi(window.IspryAccount ? window.IspryAccount.get() : null);
-    qIdle.focus();
+    if (qIdle) qIdle.focus();
   });
+
+  function restoreChat(){
+    var acct = window.IspryAccount && window.IspryAccount.get && window.IspryAccount.get();
+    // A signed-out tab must not show the previous patient's intake.
+    if (!acct || !acct.first_name) {
+      try { sessionStorage.removeItem(CHAT_STORE); } catch (e) {}
+      return;
+    }
+    var raw = "";
+    try { raw = sessionStorage.getItem(CHAT_STORE) || ""; } catch (e) { return; }
+    if (!raw || !window.IspryIntake) return;
+    var snap = window.IspryIntake.parseChatSnapshot(raw);
+    if (!snap) return;
+    history = snap.messages.map(function(m){ return { role: m.role, content: m.content }; });
+    intakeSent = !!snap.intakeSent;
+    synopsisText = window.IspryIntake.synopsisFromMessages(history) || "";
+    // The httpOnly cookie may still be valid. If it is not, the next send
+    // gets a fresh Turnstile token before showing an error.
+    humanVerified = true;
+    openThread();
+    history.forEach(function(m){
+      var shown = m.content;
+      if (m.role === "assistant") {
+        shown = stripOpts(shown.replace(/\s*\[(EMERGENCY|READY|MEMBER|SYNOPSIS)\]\s*/gi, "\n"));
+      } else if (/Visit basics/.test(shown)) {
+        var parts = shown.split(/\n\n/);
+        shown = parts.slice(1).join("\n\n").trim() || shown;
+      }
+      if (shown) addMsg(m.role, fmt(shown));
+    });
+    if (snap.locked) {
+      lockIntake();
+      return;
+    }
+    var last = history[history.length - 1];
+    if (last && last.role === "assistant") {
+      if (/\[(READY|MEMBER)\]/i.test(last.content)) memberCard(last.content);
+      else {
+        var quick = parseOpts(last.content);
+        if (quick) renderQuick(quick);
+      }
+    }
+  }
+  restoreChat();
 
   // Fast-track pathways UI removed — keep stubs so reset/handoff stay safe.
   function resetPath(){}

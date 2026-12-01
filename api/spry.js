@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { clientIp, normalizeSpryMessages, originAllowed, rateLimit, SPRY_INPUT, visitBasicsGate, applyServerBasics } from "./_lib/guard.js";
 import { loadPatientProfile, sessionUser } from "./_lib/session.js";
 import { verifyTurnstile, turnstileConfigured } from "./_lib/turnstile.js";
+import { applyHumanCookie, humanTokenFromRequest, verifyHumanSession } from "./_lib/human-session.js";
 import { consumeDailyCap } from "./_lib/usage.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { redFlagPatientMessage, screenRedFlags, userIntakeText } from "./_lib/red-flags.js";
@@ -367,9 +368,18 @@ export default async function handler(req, res) {
     return json(res, 429, { error: "daily_limit" });
   }
 
+  // Turnstile tokens are single-use. Verify once, then accept a short-lived
+  // httpOnly HMAC cookie for later turns. Rate limit and the daily cap above
+  // still apply. A valid session is not sent back to Cloudflare.
   if (turnstileConfigured()) {
-    const human = await verifyTurnstile(body?.turnstile_token, clientIp(req));
-    if (!human.ok) return json(res, 403, { error: "bot_check" });
+    const session = verifyHumanSession(humanTokenFromRequest(req), user.id);
+    if (session.ok) {
+      if (session.refresh) applyHumanCookie(res, req, user.id, { iat: session.iat });
+    } else {
+      const human = await verifyTurnstile(body?.turnstile_token, clientIp(req));
+      if (!human.ok) return json(res, 403, { error: "bot_check" });
+      applyHumanCookie(res, req, user.id);
+    }
   }
 
   // When the service role is set, age / sex / Tennessee come from the account

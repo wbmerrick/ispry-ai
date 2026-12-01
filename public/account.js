@@ -330,6 +330,7 @@
   var turnstileWidgets = { acct: "", spry: "" };
   var turnstileWait = { acct: null, spry: null };
   var turnstileExtend = { spry: null };
+  var turnstileGen = { acct: 0, spry: 0 };
   var turnstileLoad = null;
 
   function turnstileOn() {
@@ -441,30 +442,38 @@
       }
       return new Promise(function (resolve) {
         var timer = setTimeout(giveUp, 20000);
-        function giveUp() {
+        var settled = false;
+        function finish(token) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
           turnstileExtend.spry = null;
-          if (turnstileWait[which]) {
-            turnstileWait[which] = null;
-            resolve("");
-          }
+          turnstileWait[which] = null;
+          resolve(token || "");
+        }
+        function giveUp() {
+          finish("");
         }
         turnstileExtend.spry = function () {
           clearTimeout(timer);
           timer = setTimeout(giveUp, 180000);
         };
+        // reset() can fire the expired callback. Ignore that, then execute
+        // so the next chat turn never reuses a token Cloudflare already spent.
+        var gen = (turnstileGen[which] || 0) + 1;
+        turnstileGen[which] = gen;
+        turnstileWait[which] = function () {};
+        try { global.turnstile.reset(id); } catch (e) {}
+        gen = (turnstileGen[which] || 0) + 1;
+        turnstileGen[which] = gen;
         turnstileWait[which] = function (token) {
-          clearTimeout(timer);
-          turnstileExtend.spry = null;
-          try { global.turnstile.reset(id); } catch (e) {}
-          resolve(token || "");
+          if (turnstileGen[which] !== gen) return;
+          finish(token || "");
         };
         try {
           global.turnstile.execute(id);
         } catch (e) {
-          turnstileWait[which] = null;
-          turnstileExtend.spry = null;
-          clearTimeout(timer);
-          resolve("");
+          finish("");
         }
       });
     });
@@ -1399,12 +1408,27 @@
       }
     }
     notify();
+    // Warm the invisible Spry widget so the first message is not also the
+    // first time the challenge script loads.
+    if (turnstileOn()) renderTurnstile("spry");
     return profile;
+  }
+
+  function resetTurnstile(which) {
+    which = which || "spry";
+    var id = turnstileWidgets[which];
+    turnstileGen[which] = (turnstileGen[which] || 0) + 1;
+    turnstileWait[which] = null;
+    if (id && global.turnstile) {
+      try { global.turnstile.reset(id); } catch (e) {}
+    }
   }
 
   function signOut() {
     clearLocal();
     setPendingProfile(null);
+    // The intake transcript is clinical. It must not survive sign-out in this tab.
+    try { sessionStorage.removeItem("ispry_chat_v1"); } catch (e) {}
     if (sb) {
       try {
         sb.auth.signOut();
@@ -1445,6 +1469,7 @@
     accessToken: accessToken,
     turnstileEnabled: turnstileOn,
     turnstileToken: function () { return readTurnstile("spry"); },
+    turnstileReset: resetTurnstile,
     getPendingPathway: getPendingPathway,
     setPendingPathway: setPendingPathway,
     esc: esc,
