@@ -66,6 +66,22 @@ test("spry messages are capped and a basics line is kept", () => {
   ]);
   assert.equal(short.length, 2);
   assert.doesNotMatch(short.map((m) => m.content).join("\n"), /Earlier answers/);
+
+  const longVisit = [
+    { role: "user", content: "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat." },
+    { role: "assistant", content: "Any kidney or liver disease?\n[CHECK: Kidney disease | Liver disease]" },
+    { role: "user", content: "no" },
+    { role: "assistant", content: "Any drug allergies, and what happens?\n[OPTIONS: No known drug allergies | Not sure]" },
+    { role: "user", content: "penicillin rash" },
+  ];
+  for (let i = 0; i < 40; i++) {
+    longVisit.push({ role: "assistant", content: `Later question ${i}?` });
+    longVisit.push({ role: "user", content: `later ${i}` });
+  }
+  const digested = normalizeSpryMessages(longVisit).map((m) => m.content).join("\n");
+  assert.match(digested, /Any kidney or liver disease\? — no/);
+  assert.match(digested, /Any drug allergies, and what happens\? — penicillin rash/);
+  assert.doesNotMatch(digested, /\[CHECK:|\[OPTIONS:/);
 });
 
 test("server basics replace a client-typed age", () => {
