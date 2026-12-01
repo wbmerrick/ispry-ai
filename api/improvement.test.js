@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261130"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261130"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261130"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261130"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261130b"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261130b"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261130b"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261130b"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -121,7 +121,8 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.equal(pricing.destination, "/pricing.html");
   assert.equal(vercel.redirects.find((r) => r.source === "/privacy").destination, "/privacy.html");
   const sitemap = await readFile(path.join(publicDir, "sitemap.xml"), "utf8");
-  assert.match(sitemap, /<lastmod>2026-11-27<\/lastmod>/);
+  assert.match(sitemap, /<lastmod>2026-11-30<\/lastmod>/);
+  assert.doesNotMatch(sitemap, /<lastmod>2026-11-27<\/lastmod>/);
   assert.match(sitemap, /pricing\.html/);
 });
 

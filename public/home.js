@@ -287,13 +287,13 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     var el = document.getElementById("welcome");
     if (!el) return;
     if (plan === "visit" && hold === "paid") {
-      el.innerHTML = "Payment received for your one-time visit. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout. <a class=\"js-join-direct\" href=\"" +
+      el.innerHTML = "Payment received for your one-time visit. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Most requests are reviewed within a few hours. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout. <a class=\"js-join-direct\" href=\"" +
         esc(CHECKOUT_URL) + "\">Upgrade to membership</a> any time for up to 3 visits a month.";
     } else if (plan === "visit") {
-      el.innerHTML = "Your card is authorized for this $49 visit. iSpry charges it only after your physician accepts the request. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. <a class=\"js-join-direct\" href=\"" +
+      el.innerHTML = "Your card is authorized for this $49 visit. iSpry charges it only after your physician accepts the request. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Most requests are reviewed within a few hours. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. <a class=\"js-join-direct\" href=\"" +
         esc(CHECKOUT_URL) + "\">Upgrade to membership</a> any time for up to 3 visits a month.";
     } else {
-      el.innerHTML = "Payment received. Your membership checkout is complete. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout.";
+      el.innerHTML = "Payment received. Your membership checkout is complete. Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Most requests are reviewed within a few hours. Next: open <a href=\"/member.html\">My care</a> to add your address and pharmacy and to book. A confirmation email goes to the address you used at checkout.";
     }
     el.hidden = false;
     el.classList.add("on");
