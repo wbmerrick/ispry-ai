@@ -60,7 +60,7 @@ function json(res, code, obj) {
 
 export async function handleOptOut(req, res, deps = {}) {
   if (req.method !== "GET" && req.method !== "POST") return json(res, 405, { error: "GET only" });
-  const rl = rateLimit(req, { name: "refill-opt-out", limit: 20, windowMs: 10 * 60_000 });
+  const rl = await rateLimit(req, { name: "refill-opt-out", limit: 20, windowMs: 10 * 60_000 });
   if (!rl.ok) return json(res, 429, { error: "Please wait a few minutes and try again." });
   const token = (String(req.url || "").match(/[?&]token=([a-f0-9]{64})(?:&|$)/) || [])[1] || "";
   if (!token) return html(res, 200, UNCHANGED_PAGE);

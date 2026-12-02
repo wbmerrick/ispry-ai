@@ -93,7 +93,7 @@ async function oneItem(email, id, opts) {
 export async function handleReceipt(req, res, deps = {}) {
   if (req.method !== "GET") return json(res, 405, { error: "GET only" });
   if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
-  const rl = rateLimit(req, { name: "receipt", limit: 30, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: "receipt", limit: 30, windowMs: 60_000 });
   if (!rl.ok) {
     res.setHeader("Retry-After", String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))));
     return json(res, 429, { error: "Please wait a few minutes and try again." });

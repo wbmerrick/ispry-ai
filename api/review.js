@@ -50,7 +50,7 @@ export async function handleReview(req, res, deps = {}) {
   }
   if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
 
-  const rl = rateLimit(req, {
+  const rl = await rateLimit(req, {
     name: "review",
     limit: req.method === "POST" ? 20 : 30,
     windowMs: 10 * 60_000,

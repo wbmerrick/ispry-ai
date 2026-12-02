@@ -193,7 +193,8 @@ export default async function handler(req, res) {
     return json(res, 429, { error: "daily_limit" });
   }
 
-  const rl = rateLimit(req, { name: "speak", limit: 30, windowMs: 60_000 });
+  const rl = await rateLimit(req, { name: "speak", limit: 30, windowMs: 60_000 });
+
   if (!rl.ok) {
     res.setHeader("Retry-After", String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))));
     return json(res, 429, { error: "rate_limited" });

@@ -86,7 +86,7 @@ export default async function handler(req, res) {
   if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
 
   const isPost = req.method === "POST";
-  const rl = rateLimit(req, isPost
+  const rl = await rateLimit(req, isPost
     ? { name: "member-request", limit: 5, windowMs: 10 * 60_000 }
     : { name: "member", limit: 30, windowMs: 60_000 });
   if (!rl.ok) {

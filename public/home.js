@@ -726,17 +726,25 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   function esc(s){ return s.replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function fmt(text){
     var lines = esc(text).split(/\n/);
-    var out = "", inList = false, para = [];
+    var out = "", listTag = "", para = [];
     function flush(){ if (para.length){ out += "<p>" + para.join("<br>") + "</p>"; para = []; } }
+    function closeList(){ if (listTag){ out += "</" + listTag + ">"; listTag = ""; } }
     lines.forEach(function(l){
       var t = l.trim();
-      var m = t.match(/^[-*]\s+(.*)/);
-      if (m){ flush(); if (!inList){ out += "<ul>"; inList = true; } out += "<li>" + m[1] + "</li>"; return; }
-      if (inList){ out += "</ul>"; inList = false; }
+      var bullet = t.match(/^[-*]\s+(.*)/);
+      var numbered = t.match(/^\d+[.)]\s+(.*)/);
+      if (bullet || numbered){
+        flush();
+        var tag = numbered ? "ol" : "ul";
+        if (listTag !== tag){ closeList(); out += "<" + tag + ">"; listTag = tag; }
+        out += "<li>" + (bullet ? bullet[1] : numbered[1]) + "</li>";
+        return;
+      }
+      closeList();
       if (!t){ flush(); return; }
       para.push(t);
     });
-    flush(); if (inList) out += "</ul>";
+    flush(); closeList();
     return out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
   function autosize(el){
@@ -1350,6 +1358,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     }
     throw new Error("bot");
   }
+  var askTimes = [];
   async function ask(text, fromVoice, opts){
     opts = opts || {};
     text = (text || "").trim();
@@ -1378,6 +1387,16 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       qIdle.value = ""; autosize(qIdle);
       return;
     }
+    // Soft client throttle (does not replace server limits). Skip emergencies above.
+    var nowTs = Date.now();
+    askTimes = askTimes.filter(function(t){ return nowTs - t < 60000; });
+    if (askTimes.length && nowTs - askTimes[askTimes.length - 1] < 1200) return;
+    if (askTimes.length >= 12){
+      openThread();
+      addMsg("assistant", '<span class="err">Please wait a moment before sending another message. If this is urgent, call 911.</span>');
+      return;
+    }
+    askTimes.push(nowTs);
     if (!(await requireAccountForIntake())){
       pendingAskText = text;
       if (qIdle && !qIdle.value.trim()) { qIdle.value = text; autosize(qIdle); }

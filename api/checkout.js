@@ -48,7 +48,7 @@ export default async function handler(req, res) {
   try {
     if (req.method !== "GET") return json(res, 405, { error: "GET only" });
     if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
-    const limit = rateLimit(req, { name: "checkout", limit: 60, windowMs: 60_000 });
+    const limit = await rateLimit(req, { name: "checkout", limit: 60, windowMs: 60_000 });
     if (!limit.ok) return json(res, 429, { error: "rate" });
     const mode = visitCheckoutMode();
     const visit = publicVisitUrl();

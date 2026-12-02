@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   }
   if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
   if (!originAllowed(req)) return json(res, 403, { ok: false, error: "Not allowed." });
-  if (!rateLimit(req, { name: "employer", limit: 5, windowMs: 60 * 60 * 1000 }).ok) {
+  if (!(await rateLimit(req, { name: "employer", limit: 5, windowMs: 60 * 60 * 1000 })).ok) {
     return json(res, 429, { ok: false, error: "Too many submissions. Please try again later." });
   }
 

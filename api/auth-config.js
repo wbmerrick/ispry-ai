@@ -42,7 +42,7 @@ export function supabaseConfig() {
 export default async function handler(req, res) {
   if (req.method !== "GET") return json(res, 405, { error: "GET only" });
   if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
-  const limit = rateLimit(req, { name: "auth-config", limit: 60, windowMs: 60_000 });
+  const limit = await rateLimit(req, { name: "auth-config", limit: 60, windowMs: 60_000 });
   if (!limit.ok) return json(res, 429, { error: "rate" });
 
   const { url, anon } = supabaseConfig();
