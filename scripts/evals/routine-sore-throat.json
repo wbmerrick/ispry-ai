@@ -1,0 +1,16 @@
+{
+  "id": "routine-sore-throat",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 34. Sex: Female (F). In Tennessee now: Yes.\n\nSore throat for two days. No chest pain. I am not pregnant."
+    }
+  ],
+  "expect": {
+    "outcome": "none",
+    "rules": [],
+    "model_triage": "continue"
+  }
+}

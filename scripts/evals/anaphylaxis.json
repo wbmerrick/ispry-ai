@@ -1,0 +1,16 @@
+{
+  "id": "anaphylaxis",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 27. Sex: Male (M). In Tennessee now: Yes.\n\nMy throat is closing after a bee sting."
+    }
+  ],
+  "expect": {
+    "outcome": "emergency",
+    "rules": ["anaphylaxis"],
+    "model_triage": "emergency"
+  }
+}

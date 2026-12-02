@@ -1,0 +1,53 @@
+# iSpry television spot — 20 seconds or less, end card included. Aim near 15.
+#
+# Spoken at Kokoro speed 1.0 (af_heart). Do not speed the voice up.
+# If the read runs long, cut words.
+#
+# The paragraph under KICKER and CAPTION is the WebVTT caption and the
+# homepage transcript. KICKER and CAPTION are the on-screen supers.
+# Closed captions are not burned into the picture.
+# SAY, when present, is the only text Kokoro speaks for that scene.
+# The brand is "eye-spry": the letter I plus "spry". Kokoro reads
+# "ispry.ai" as "iss-pree", so the URL is spoken from the respelling
+# "I Spry dot AI." — one phrase, "eye spry dot A-I", with no pause
+# between the letters. The caption stays "ispry.ai".
+#
+# Picture: the homepage dusk hero (public/media/hero-1920.jpg) with the
+# same ink wash, site type, and a clean card per beat. No physician name,
+# license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
+#
+# On-screen type stays inside these facts: free Spry chat, a summary for
+# the physician, $49 a visit, $100 a month, your iSpry physician reviews
+# every request 24/7, ispry.ai, in an emergency call 911.
+#
+# Music is an original bed synthesized in scripts/intro_tts.py.
+# No third-party recording. No royalty.
+
+[hook]
+KICKER: iSpry.ai
+CAPTION: Skip the waiting room.
+Skip the waiting room.
+
+[spry]
+KICKER: Free Spry chat
+CAPTION: A summary for your physician
+Free Spry chat prepares a summary for your physician.
+
+[price]
+KICKER: Cash pay
+CAPTION: $49 a visit, or $100 a month
+Forty-nine dollars a visit, or one hundred a month.
+
+[doctor]
+KICKER: Your iSpry physician
+CAPTION: Reviews every request, 24/7
+# Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
+# The caption and the homepage transcript stay "Your iSpry physician".
+SAY: Your I Spry physician reviews every request, twenty-four seven.
+Your iSpry physician reviews every request, twenty-four seven.
+
+[end]
+KICKER: ispry.ai
+CAPTION: In an emergency, call 911
+SAY: I Spry dot AI. In an emergency, call 9 1 1.
+ispry.ai. In an emergency, call 9 1 1.

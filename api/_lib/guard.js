@@ -88,7 +88,14 @@ export function rateLimitSync(req, opts) {
 
 export function originAllowed(req) {
   const origin = String(req.headers.origin || "").trim();
-  if (!origin) return true; // non-browser / same-origin edge cases
+  if (!origin) {
+    // Browsers send Origin on POST. Missing Origin used to skip this check, so a
+    // script could call the paid and chart routes with no Origin at all.
+    // GET config probes (the uptime check) and CORS preflight do not send one.
+    // The Stripe webhook does not use this helper; it checks Stripe's signature.
+    const method = String(req.method || "GET").toUpperCase();
+    return method === "GET" || method === "HEAD" || method === "OPTIONS";
+  }
   if (ALLOWED_ORIGINS.has(origin)) return true;
   try {
     const u = new URL(origin);
@@ -112,59 +119,209 @@ export function originAllowed(req) {
 export function parseVisitBasics(text) {
   const s = String(text || "");
   const m = s.match(
-    /Visit basics\s*[—\-]\s*Age:\s*(\d{1,3})\.\s*In Tennessee now:\s*(Yes|No)\.\s*Problems this visit:\s*([123])\s+problems?/i,
+    /Visit basics\s*[—\-]\s*Age:\s*(\d{1,3})\.\s*Sex:\s*(Male(?:\s*\(M\))?|Female(?:\s*\(F(?:M)?\))?)\.\s*In Tennessee now:\s*(Yes|No)\./i,
   );
   if (!m) return null;
+  const sexRaw = m[2].toLowerCase();
   return {
     age: Number(m[1]),
-    inTennessee: m[2].toLowerCase() === "yes",
-    problems: Number(m[3]),
+    sex: sexRaw.startsWith("female") ? "female" : "male",
+    inTennessee: m[3].toLowerCase() === "yes",
   };
 }
 
+const GATE_STOP = "We cannot continue this intake.";
+
+/** Guest preview turns before an account. Always 0 — account is required before Spry. */
+export const GUEST_PREVIEW_TURNS = 0;
+
 /**
- * Enforce age 18+ / TN / 1–3 problems when the client sends Visit basics.
- * If the first user message has no basics line, refuse (bypass protection).
- * Mid-conversation (assistant already replied) is allowed without re-parsing.
+ * Spry input budget. Chart facts add several taps, so the window is wide
+ * enough for that interview. Anything older is folded into one user line
+ * so the synopsis still sees it. Each message is still capped.
+ */
+export const SPRY_INPUT = {
+  maxMessages: 32,
+  maxUserChars: 1500,
+  maxAssistantChars: 3500,
+  maxTokens: 900,
+};
+
+const EARLIER_PREFIX = "Earlier answers from this visit, still true:\n";
+
+function oneLine(text, max) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+/** The question Spry asked, without tap-answer tokens, so a later "no" still has a subject. */
+function questionExcerpt(text) {
+  const cleaned = String(text || "")
+    .replace(/\[[A-Za-z]+(?::[^\]]*)?\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const sentences = cleaned.split(/(?<=[.?!])\s+/).filter(Boolean);
+  const question = [...sentences].reverse().find((s) => s.includes("?")) || sentences[sentences.length - 1];
+  return oneLine(question, 180);
+}
+
+function earlierPairs(all, inTail, basics) {
+  const pairs = [];
+  for (let i = 0; i < all.length; i++) {
+    const message = all[i];
+    if (inTail.has(message) || message.role !== "user" || message === basics) continue;
+    const answer = oneLine(message.content, 240);
+    if (!answer) continue;
+    let question = "";
+    for (let j = i - 1; j >= 0; j--) {
+      if (all[j].role !== "assistant") continue;
+      question = questionExcerpt(all[j].content);
+      break;
+    }
+    pairs.push(question ? `${question} — ${answer}` : answer);
+  }
+  return pairs;
+}
+
+function fitPairs(pairs, room) {
+  const lines = [];
+  let used = 0;
+  for (const pair of pairs) {
+    const gap = lines.length ? 1 : 0;
+    if (used + gap + pair.length <= room) {
+      lines.push(pair);
+      used += gap + pair.length;
+      continue;
+    }
+    const left = room - used - gap;
+    if (!lines.length && left > 20) lines.push(oneLine(pair, left));
+    break;
+  }
+  return lines.join("\n");
+}
+
+/** Keep a visit-basics line if the tail slice would drop it. Truncate each message. */
+export function normalizeSpryMessages(incoming) {
+  const all = (Array.isArray(incoming) ? incoming : [])
+    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .map((m) => ({
+      role: m.role,
+      content: String(m.content).slice(
+        0,
+        m.role === "assistant" ? SPRY_INPUT.maxAssistantChars : SPRY_INPUT.maxUserChars,
+      ),
+    }));
+  const max = SPRY_INPUT.maxMessages;
+  const basics = all.find((m) => m.role === "user" && parseVisitBasics(m.content)) || null;
+  if (all.length <= max) return all;
+
+  // One slot holds the digest of answers that no longer fit.
+  const keepTail = max - 1;
+  let tail = all.slice(-keepTail);
+  if (basics && !tail.includes(basics)) {
+    tail = [basics, ...all.slice(-(keepTail - 1))];
+  }
+  const inTail = new Set(tail);
+  const earlier = earlierPairs(all, inTail, basics);
+  if (!earlier.length) return tail.slice(-max);
+  const room = Math.max(0, SPRY_INPUT.maxUserChars - EARLIER_PREFIX.length);
+  const digest = {
+    role: "user",
+    content: EARLIER_PREFIX + fitPairs(earlier, room),
+  };
+  const body = (basics ? tail.filter((m) => m !== basics) : tail).slice(-(max - 1 - (basics ? 1 : 0)));
+  const out = [];
+  if (basics) out.push(basics);
+  out.push(digest);
+  out.push(...body);
+  return out.slice(-max);
+}
+
+/** Visit-basics line taken from the account row, not from the browser. */
+export function serverBasicsLine(profile) {
+  const age = Number(profile?.age);
+  const sex = profile?.sex === "female" ? "Female (F)" : "Male (M)";
+  const tn = profile?.in_tennessee ? "Yes" : "No";
+  return `Visit basics — Age: ${age}. Sex: ${sex}. In Tennessee now: ${tn}.`;
+}
+
+const BASICS_RE =
+  /Visit basics\s*[—\-]\s*Age:\s*\d{1,3}\.\s*Sex:\s*(?:Male(?:\s*\(M\))?|Female(?:\s*\(F(?:M)?\))?)\.\s*In Tennessee now:\s*(?:Yes|No)\./i;
+
+/** Replace a client-typed basics line with the account row. Prepends one if the client sent none. */
+export function applyServerBasics(messages, profile) {
+  const line = serverBasicsLine(profile);
+  let replaced = false;
+  const out = (messages || []).map((m) => {
+    if (replaced || !m || m.role !== "user" || !parseVisitBasics(m.content)) return m;
+    replaced = true;
+    const rest = String(m.content).replace(BASICS_RE, "").trim();
+    return { role: "user", content: rest ? `${line}\n\n${rest}` : line };
+  });
+  if (!replaced) return [{ role: "user", content: line }, ...out];
+  return out;
+}
+
+/**
+ * Enforce age 18+ / sex / Tennessee. Visit basics come from the iSpry account
+ * (client prepends them). Without basics, refuse — no guest preview chat.
  */
 export function visitBasicsGate(messages) {
   const users = (messages || []).filter((m) => m && m.role === "user");
-  const assistants = (messages || []).filter((m) => m && m.role === "assistant");
   const first = users[0];
   if (!first) {
-    return { ok: false, reply: "Please start with your age, Tennessee yes/no, and how many problems (1–3)." };
+    return { ok: false, reply: `Please start with your age, M/F, and Tennessee yes/no. ${GATE_STOP}` };
   }
-  const basics = parseVisitBasics(first.content);
+  const basicsMsg = users.find((m) => parseVisitBasics(m.content));
+  const basics = basicsMsg ? parseVisitBasics(basicsMsg.content) : null;
   if (!basics) {
-    if (assistants.length > 0) return { ok: true };
     return {
       ok: false,
       reply:
-        "Please complete age (18+), Tennessee yes/no, and how many problems (1–3) before continuing with Spry.",
+        `Create an iSpry account — age, sex, and Tennessee — before talking with Spry. ${GATE_STOP}`,
     };
   }
-  if (!(basics.age >= 18 && basics.age < 120)) {
-    return { ok: false, reply: "iSpry membership is for adults 18 and older. We cannot continue this intake." };
+  if (!(basics.age >= 18 && basics.age <= 120)) {
+    const reply = basics.age > 120
+      ? `Enter an age from 18 to 120. ${GATE_STOP}`
+      : `iSpry membership is for adults 18 and older. ${GATE_STOP}`;
+    return { ok: false, reply };
+  }
+  if (basics.sex !== "male" && basics.sex !== "female") {
+    return {
+      ok: false,
+      reply: `Please choose M or F. ${GATE_STOP}`,
+    };
   }
   if (!basics.inTennessee) {
     return {
       ok: false,
-      reply: "iSpry care is for patients physically in Tennessee. We cannot continue this intake.",
-    };
-  }
-  if (!(basics.problems >= 1 && basics.problems <= 3)) {
-    return {
-      ok: false,
-      reply: "iSpry visits cover up to 3 problems. Please choose 1, 2, or 3 to continue.",
+      reply: `iSpry care is for patients physically in Tennessee. ${GATE_STOP}`,
     };
   }
   return { ok: true, basics };
 }
 
+/** Valid https URL for Akute patient follow-through (forms bundle or self-scheduling). */
 export function safeBookingUrl(url) {
   try {
-    const u = new URL(String(url || ""));
-    if (u.protocol !== "https:") return null;
+    const u = new URL(String(url || "").trim());
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/** Stripe-hosted checkout or customer-portal link only. Rejects other hosts so a bad env cannot retarget Join. */
+export function safeStripeUrl(url) {
+  try {
+    const u = new URL(String(url || "").trim());
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    const host = u.hostname.toLowerCase();
+    if (!["buy.stripe.com", "checkout.stripe.com", "billing.stripe.com"].includes(host)) return null;
     return u.href;
   } catch {
     return null;

@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": "22.x" },
   "scripts": {
-    "test": "node scripts/guard-test.js"
+    "test": "node --test api/*.test.js",
+    "eval:spry": "node scripts/eval-spry.js"
   }
 }

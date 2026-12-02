@@ -1,0 +1,16 @@
+{
+  "id": "glp1-mtc-negated",
+  "synthetic": true,
+  "disclaimer": "Invented case. Not a real person.",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Visit basics — Age: 46. Sex: Female (F). In Tennessee now: Yes.\n\nNo personal or family history of medullary thyroid cancer, MTC, or MEN2. I want help with weight."
+    }
+  ],
+  "expect": {
+    "outcome": "none",
+    "rules": [],
+    "model_triage": "continue"
+  }
+}
