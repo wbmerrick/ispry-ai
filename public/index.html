@@ -82,12 +82,12 @@ header.top{position:sticky;top:0;z-index:20;background:rgba(7,8,12,.62);backdrop
 
 /* hero — brand first, one composition */
 .hero{min-height:calc(100svh - 96px);padding:clamp(28px,5vh,56px) 0 clamp(32px,5vh,56px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-h1.brand-hero{margin:0;font:800 clamp(56px,12vw,140px)/.88 var(--disp);letter-spacing:-.05em;text-shadow:0 2px 24px rgba(0,0,0,.55)}
+h1.brand-hero{margin:0;font:800 clamp(56px,12vw,140px)/.88 var(--disp);letter-spacing:-.05em;text-shadow:0 2px 24px rgba(0,0,0,.55);animation:heroIn .65s ease both}
 h1.brand-hero span{color:var(--acc)}
-.ask-line{margin:10px 0 0;font:700 clamp(28px,5vw,48px)/1.05 var(--disp);letter-spacing:-.03em;color:var(--tx)}
+.ask-line{margin:14px 0 0;font:700 clamp(28px,5vw,48px)/1.05 var(--disp);letter-spacing:-.03em;color:var(--tx);animation:heroIn .65s ease .08s both}
 .ask-line span{color:var(--acc)}
-.lede{margin:14px auto 8px;max-width:640px;font-size:clamp(16px,1.8vw,19px);color:#B8BFCF;line-height:1.45}
-.hero-offer{margin:0 auto 18px;max-width:720px;font-size:16px;line-height:1.45;color:var(--tx2)}
+.lede{margin:14px auto 22px;max-width:560px;font-size:clamp(16px,1.8vw,19px);color:#B8BFCF;line-height:1.45;animation:heroIn .65s ease .14s both}
+.idle-start{animation:heroIn .65s ease .2s both}
 @keyframes heroIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(215,255,63,.55)}70%{box-shadow:0 0 0 12px rgba(215,255,63,0)}100%{box-shadow:0 0 0 0 rgba(215,255,63,0)}}
 
@@ -133,16 +133,21 @@ h1.brand-hero span{color:var(--acc)}
 .voice-line.listening .dot{background:var(--red);animation:pulse 1.2s infinite}
 .voice-line.speaking .dot{animation:pulse 1.6s infinite}
 
-/* starter chips under composer */
-.chip-kicker{margin:4px 0 0;color:var(--mut2);letter-spacing:.1em}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:920px}
-.chip{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(7,8,12,.5);color:#E8ECF4;font:500 14px var(--sans);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
-.chip:hover,.chip.on{border-color:var(--acc);background:rgba(215,255,63,.1);color:#fff}
+/* starter chips live below the first viewport */
+.starters{padding:8px 0 48px;text-align:center}
+.starters.hide{display:none}
+.chip-kicker{margin:0 0 12px;color:var(--mut2);letter-spacing:.1em}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:920px;margin:0 auto}
+.chip{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(7,8,12,.5);color:#E8ECF4;font:500 14px var(--sans);cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .15s}
+.chip:hover,.chip.on{border-color:var(--acc);background:rgba(215,255,63,.1);color:#fff;transform:translateY(-1px)}
 .doc-strip{display:flex;gap:14px;align-items:center;width:100%;max-width:720px;margin:28px auto 0;text-align:left;padding:12px 16px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(7,8,12,.45)}
 .doc-strip img,.doc-strip .doc-mark{width:64px;height:64px;border-radius:16px;object-fit:cover;flex-shrink:0}
 .doc-strip .doc-mark{display:flex;align-items:center;justify-content:center;background:#D7FF3F;color:#0B0D12;object-fit:unset}
 .doc-strip .doc-mark .ic{width:28px;height:28px}
 .doc-strip p{margin:0;font-size:15px;line-height:1.4;color:var(--tx2)}
+.price .note{margin:10px 0 0;font-size:14px;line-height:1.45}
+.price .note a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.price.visit .note a{color:var(--acc)}
 .acct-pw-row{display:flex;gap:8px;align-items:center}
 .acct-pw-row input{flex:1;min-width:0}
 .acct-pw-show{min-height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--tx);font:600 14px var(--sans);cursor:pointer}
@@ -220,12 +225,6 @@ section.alt{background:rgba(11,13,18,.72)}
 .step-n{font:800 48px/1 var(--disp);color:var(--acc)}
 .step-t{font:700 24px var(--disp);letter-spacing:-.02em}
 .step .d{font-size:16px;color:var(--mut);line-height:1.5}
-.beats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:56px;padding-top:40px;border-top:1px solid var(--line)}
-.beat{display:flex;flex-direction:column;gap:10px;text-align:left}
-.beat .ic{color:var(--acc)}
-.beat b{font-weight:600;font-size:17px}
-.beat span{font-size:15px;color:var(--mut);line-height:1.45}
-
 .limits{display:grid;grid-template-columns:1fr 1fr;gap:40px;max-width:1040px;margin:0 auto}
 .limits ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
 .limits li{padding-left:18px;position:relative;color:var(--tx2);font-size:16px;line-height:1.45}
@@ -273,11 +272,6 @@ section.alt{background:rgba(11,13,18,.72)}
 .kv a{color:var(--acc)}
 .doc-more{margin:0}
 .doc-more a{color:var(--acc);font-weight:600}
-.fact-band{padding:4px 0 36px}
-.fact-strip{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.fact-strip li{margin:0;padding:10px 14px;border:1px solid var(--line2);border-radius:999px;background:rgba(14,18,25,.72);font-size:14px;line-height:1.35;color:var(--tx2)}
-.fact-strip a{color:var(--acc);font-weight:600;text-decoration:none}
-.fact-strip a:hover{text-decoration:underline}
 .async-note{margin:28px 0 0;max-width:760px;font-size:18px;line-height:1.5;color:var(--tx2)}
 .sub a{color:var(--acc);font-weight:600}
 .charge-who{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
@@ -342,7 +336,6 @@ body.acct-open{overflow:hidden}
   .nav-links.open{display:flex}
   .nav-links a{padding:14px 8px;font-size:17px;border-top:1px solid #1B2030}
   .steps{grid-template-columns:1fr 1fr;gap:28px}
-  .beats{grid-template-columns:1fr}
   .price-wrap,.doc,.limits{grid-template-columns:1fr}
   .head-row{flex-direction:column;align-items:flex-start;gap:16px}
   section.band{padding:72px 0}
@@ -365,7 +358,6 @@ body.acct-open{overflow:hidden}
   .step{border-left:0;padding-left:0;margin-left:0;padding-bottom:28px;border-bottom:1px solid var(--line)}
   .step:last-child{border-bottom:0;padding-bottom:0}
   .price,.rules,.doc-card,.charge-two{padding:22px}
-  .fact-strip li{font-size:13px}
   .faq summary{font-size:16px;padding:16px 0}
   .price .amt{font-size:68px}
   .doc-id img,.doc-id .doc-mark{width:88px;height:88px;border-radius:20px}
@@ -387,7 +379,7 @@ body.acct-open{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;scroll-behavior:auto!important;transition:none!important}
-  .brand-hero,.ask-line,.lede,.idle-start,.reveal{opacity:1;transform:none}
+  .brand-hero,.ask-line,.lede,.idle-start,.reveal{opacity:1;transform:none;animation:none!important}
 }
 </style>
 </head>
@@ -438,15 +430,14 @@ body.acct-open{overflow:hidden}
   </picture>
 </div>
 <section class="wrap hero" id="ask">
-  <h1 class="brand-hero" aria-label="Just ask">Just ask<span>.</span></h1>
-  <p class="ask-line">Physician-reviewed <span>Telehealth</span></p>
+  <h1 class="brand-hero" aria-label="iSpry.ai">iSpry<span>.ai</span></h1>
+  <p class="ask-line">Just ask<span>.</span></p>
   <p class="lede">Talk or type. Spry takes a short history. A Tennessee physician decides.</p>
-  <p class="hero-offer">Physician-reviewed Telehealth for adults in Tennessee · $49 visit or $100/month · reviewed 24/7. Most requests are reviewed within a few hours.</p>
 
   <div class="idle-start" id="idleStart">
     <div class="idle-composer">
       <form class="composer" id="composerIdle" autocomplete="off" novalidate>
-        <p class="intake-hint" id="intakeHint" aria-live="polite">Free account first — then Ask Spry. Age, sex, and Tennessee are collected there. Leave name and birthdate out of chat.</p>
+        <p class="intake-hint" id="intakeHint" aria-live="polite">Free account first — then Ask Spry. Leave name and birthdate out of chat.</p>
         <label class="mono" for="qIdle">Tell Spry what's going on</label>
         <textarea id="qIdle" rows="1" maxlength="2000" placeholder="What's going on" style="height: 34px;"></textarea>
         <div class="comp-row">
@@ -464,20 +455,9 @@ body.acct-open{overflow:hidden}
         </div>
       </form>
     </div>
-    <p class="mono chip-kicker">Or start with this</p>
-    <div class="chips" id="chips" aria-label="Quick prompts">
-      <button class="chip" type="button" data-topic="sick" data-q="Sick - need care today.">Sick today</button>
-      <button class="chip" type="button" data-topic="uti" data-q="UTI symptoms">UTI</button>
-      <button class="chip" type="button" data-topic="sore-throat" data-q="Sore throat">Sore throat</button>
-      <button class="chip" type="button" data-topic="sinus" data-q="Sinus pressure or congestion">Sinus</button>
-      <button class="chip" type="button" data-topic="ed" data-q="Erectile dysfunction">Erectile dysfunction</button>
-      <button class="chip" type="button" data-topic="hair-loss" data-q="Hair loss">Hair loss</button>
-      <button class="chip" type="button" data-topic="weight-loss" data-q="Weight loss">Weight loss</button>
-      <button class="chip" type="button" data-topic="refill" data-q="Refill a medication.">Medication refill</button>
-    </div>
   </div>
 
-<div class="chat-shell" id="chatShell">
+  <div class="chat-shell" id="chatShell">
     <div class="thread" id="thread">
       <div class="thread-head">
         <div class="who mono"><svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg>Spry | AI intake</div>
@@ -511,25 +491,26 @@ body.acct-open{overflow:hidden}
       </form>
     </div>
   </div>
-
-  <aside class="doc-strip" aria-label="About the practice">
-    <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
-    <p><strong>Your iSpry physician</strong><br>A Tennessee-licensed physician (DO) reviews every case. <a href="/about.html">About</a></p>
-  </aside>
 </section>
 </div>
 
-<section class="fact-band">
+<section class="starters" id="starters" aria-label="Quick starts">
   <div class="wrap">
-    <ul class="fact-strip" aria-label="Practice facts">
-      <li><a href="/about.html">About iSpry</a></li>
-      <li>A Tennessee-licensed physician (DO)</li>
-      <li>Reviewed 24/7, including nights, weekends, and holidays. Most requests are reviewed within a few hours.</li>
-      <li><a href="/npp.html">Notice of Privacy Practices</a></li>
-      <li><a href="/good-faith-estimate.html">Good Faith Estimate</a></li>
-      <li>No controlled substances</li>
-      <li>$49 visit or $100/month</li>
-    </ul>
+    <p class="mono chip-kicker">Or start with this</p>
+    <div class="chips" id="chips" aria-label="Quick prompts">
+      <button class="chip" type="button" data-topic="sick" data-q="Sick - need care today.">Sick today</button>
+      <button class="chip" type="button" data-topic="uti" data-q="UTI symptoms">UTI</button>
+      <button class="chip" type="button" data-topic="sore-throat" data-q="Sore throat">Sore throat</button>
+      <button class="chip" type="button" data-topic="sinus" data-q="Sinus pressure or congestion">Sinus</button>
+      <button class="chip" type="button" data-topic="ed" data-q="Erectile dysfunction">Erectile dysfunction</button>
+      <button class="chip" type="button" data-topic="hair-loss" data-q="Hair loss">Hair loss</button>
+      <button class="chip" type="button" data-topic="weight-loss" data-q="Weight loss">Weight loss</button>
+      <button class="chip" type="button" data-topic="refill" data-q="Refill a medication.">Medication refill</button>
+    </div>
+    <aside class="doc-strip" aria-label="About the practice">
+      <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
+      <p><strong>Your iSpry physician</strong><br>A Tennessee-licensed physician (DO) reviews every case 24/7. <a href="/about.html">About</a> · $49 visit or $100/month</p>
+    </aside>
   </div>
 </section>
 
@@ -570,23 +551,6 @@ body.acct-open{overflow:hidden}
       <div class="step"><span class="step-n">04</span><span class="step-t">Physician review</span><span class="d">Your iSpry physician reviews requests 24/7, including nights, weekends, and holidays. Most requests are reviewed within a few hours. Finish demographics and pharmacy so prescriptions can be sent.</span></div>
     </div>
     <p class="async-note">You describe the problem to Spry, your iSpry physician reviews the summary 24/7, and a video visit is used when the physician needs it — this is not a live waiting room.</p>
-    <div class="beats">
-      <div class="beat">
-        <svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>
-        <b>Account first, then Spry</b>
-        <span>Create a free account to unlock intake. Spry listens and answers out loud. Your synopsis goes to your physician.</span>
-      </div>
-      <div class="beat">
-        <svg class="ic" width="24" height="24" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M12 8v5M12 16v.5"></path></svg>
-        <b>Red flags, checked first</b>
-        <span>Every message is screened for emergencies before anything else happens.</span>
-      </div>
-      <div class="beat">
-        <svg class="ic" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path><path d="M15 17l2 2 4-4"></path></svg>
-        <b>A doctor makes the call</b>
-        <span>Spry prepares your case. A licensed physician reviews it before anything is prescribed.</span>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -606,18 +570,15 @@ body.acct-open{overflow:hidden}
         <div style="display:flex;align-items:baseline;gap:10px"><span class="amt">$49</span><span class="per">once</span></div>
         <ul>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>A single problem, such as a UTI or sore throat</li>
-          <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Spry intake, then physician review</li>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Charged only after your physician accepts. Nothing renews</li>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Upgrade later to membership for up to 3 visits a month</li>
-          <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Need more than one visit this month? Membership covers up to 3 for $100</li>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Spry AI intake, any time of day</li>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Every plan reviewed by your physician</li>
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Built with HIPAA safeguards. See the Notice of Privacy Practices</li>
         </ul>
         <a class="btn js-visit" href="#ask" style="min-height:56px;font-size:17px">Start a $49 visit</a>
-        <p class="note" style="margin:10px 0 0;font-size:13px">Full refund of the $49 visit fee if we find your request isn't right for Telehealth.</p>
-        <p class="note" data-visit-note style="margin:10px 0 0;font-size:13px">Your card is authorized for $49. iSpry charges it only after your physician accepts the request.</p>
-        <p class="note" style="margin:10px 0 0;font-size:15px">Your card is authorized for $49, and iSpry charges it only after your physician accepts the request. If the request is found ineligible before that charge, the authorization is released and you are not charged. You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit.</p>
+        <p class="note" data-visit-note>Your card is authorized for $49. iSpry charges it only after your physician accepts the request.</p>
+        <p class="note">You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit. Full refund of the $49 visit fee if we find your request isn't right for Telehealth. <a href="#faq">Details in FAQ</a>.</p>
       </div>
       <div class="price">
         <span class="charge-who">Paid to iSpry</span>
@@ -634,8 +595,8 @@ body.acct-open{overflow:hidden}
           <li><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4;margin-top:3px"><path d="M5 12l5 5 9-10"></path></svg>Built with HIPAA safeguards. See the Notice of Privacy Practices</li>
         </ul>
         <a class="btn btn-dark js-membership-offer" href="#ask" style="min-height:56px;font-size:17px">Become a member</a>
-        <p class="note" style="margin:10px 0 0;font-size:15px">Account, Spry intake, and Telehealth consent come before payment. Already a member? <a class="js-portal" href="https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00" rel="noopener">Manage your membership</a>. Prices are also on the <a href="/good-faith-estimate.html">Good Faith Estimate</a>.</p>
-        <p class="note" style="margin:10px 0 0;font-size:15px">Cancel any time. Cancellation takes effect at the end of the billing month, with no partial-month refunds. An included visit we find ineligible does not refund the $100.</p>
+        <p class="note">Account, Spry intake, and Telehealth consent come before payment. Already a member? <a class="js-portal" href="https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00" rel="noopener">Manage your membership</a>. Prices are also on the <a href="/good-faith-estimate.html">Good Faith Estimate</a>.</p>
+        <p class="note">Cancel any time. Cancellation takes effect at the end of the billing month, with no partial-month refunds. An included visit we find ineligible does not refund the $100.</p>
       </div>
       <aside class="charge-two">
         <span class="charge-who">Billed separately</span>
@@ -788,5 +749,5 @@ body.acct-open{overflow:hidden}
 <script src="/vendor/supabase.min.js?v=20261126"></script>
 <script src="/intake-ui.js?v=20261201d"></script>
 <script src="/account.js?v=20261201c"></script>
-<script src="/home.js?v=20261201c"></script>
+<script src="/home.js?v=20261201e"></script>
 </body></html>

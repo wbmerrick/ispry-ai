@@ -76,7 +76,8 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 ## Layout
 
 - Sticky lean header (phone · license · reviewed 24/7) + Sign in + Ask Spry
-- First viewport: brand H1 → Just ask. → lede → composer → chips (dusk interior is the image)
+- First viewport: brand H1 (`iSpry.ai`) → Just ask. → lede → composer (dusk interior is the image)
+- Just below the fold: starter chips + physician strip (hidden once chat opens)
 - Below: How (video + numbered sequence) → Pricing → Limits → FAQ → Doctor → footer safety
 
 ## Do / Don't
