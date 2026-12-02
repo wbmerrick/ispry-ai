@@ -216,6 +216,9 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(visitCard, /That refund is the \$49 one-time visit/);
   assert.doesNotMatch(visitCard, /does not refund the \$100/);
   assert.match(visitCard, /Full refund of the \$49 visit fee if we find your request isn't right for Telehealth/);
+  // Visit refund/auth copy appears once under the CTA — not stacked three times.
+  assert.equal(visitCard.split("Your card is authorized for $49").length - 1, 1);
+  assert.equal(visitCard.split("full refund of the iSpry visit fee as soon as the request is found ineligible").length - 1, 1);
   assert.match(memberCard, /Up to 3 visits every month/);
   assert.match(memberCard, /Up to 3 problems addressed per visit/);
   assert.match(memberCard, /adults physically in Tennessee at the time of the visit/);
@@ -226,7 +229,12 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(pricing, /The \$49 visit and the \$100 membership both include/);
   for (const item of shared) assert.match(pricing, new RegExp(item.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(home, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
-  assert.match(home, /included membership visit does not refund the \$100/);
+  assert.match(home, /included membership visit does not refund the \$100|An included visit we find ineligible does not refund the \$100/);
+  assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
+  assert.match(home, /ask-line">Just ask/);
+  assert.match(home, /id="starters"/);
+  assert.doesNotMatch(home, /class="fact-band"/);
+  assert.doesNotMatch(home, /class="beats"/);
   assert.match(pricing, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
   assert.match(pricing, /An included visit we find ineligible does not refund the \$100/);
   const pricingVisit = pricing.slice(pricing.indexOf("$49 one-time visit"), pricing.indexOf("$100 a month membership"));

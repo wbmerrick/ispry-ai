@@ -136,7 +136,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   });
   var chatDock = document.getElementById("chatDock");
   var intakeHint = document.getElementById("intakeHint");
-  var INTAKE_HINT = "Free account first — then Ask Spry. Age, sex at birth, and Tennessee are collected there. Leave name and birthdate out of chat.";
+  var INTAKE_HINT = "Free account first — then Ask Spry. Leave name and birthdate out of chat.";
   function storedOffer(){
     try { return sessionStorage.getItem(OFFER_KEY) || ""; } catch (e) { return ""; }
   }
@@ -309,8 +309,13 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   var sendIdle = document.getElementById("sendIdle");
   var chatShell = document.getElementById("chatShell");
   var idleStart = document.getElementById("idleStart");
+  var starters = document.getElementById("starters");
   var msgsEl = document.getElementById("msgs");
   var chips = document.getElementById("chips");
+  function setIdleVisible(on){
+    if (idleStart) idleStart.classList.toggle("hide", !on);
+    if (starters) starters.classList.toggle("hide", !on);
+  }
   var TOPICS = {
     uti: "UTI symptoms",
     "sore-throat": "Sore throat",
@@ -752,7 +757,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   function scrollDown(){ msgsEl.scrollTop = msgsEl.scrollHeight; }
   function openThread(){
     if (chatShell) chatShell.classList.add("on");
-    if (idleStart) idleStart.classList.add("hide");
+    setIdleVisible(false);
     var intro = document.getElementById("introVideo");
     if (intro && !intro.paused){ try{ intro.pause(); }catch(e){} }
   }
@@ -1548,7 +1553,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       try { window.IspryAccount.setPendingPathway(null); } catch (e6) {}
     }
     if (chatShell) chatShell.classList.remove("on");
-    if (idleStart) idleStart.classList.remove("hide");
+    setIdleVisible(true);
   }
   document.getElementById("reset").addEventListener("click", function(){
     discardChat();
