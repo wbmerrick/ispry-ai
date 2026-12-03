@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261130c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261130c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261130c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261130c"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203a"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203a"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203a"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203a"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -89,7 +89,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   for (const line of [
     "Skip the waiting room.",
     "Free Spry chat prepares a summary for your physician.",
-    "Forty-nine dollars a visit, or one hundred a month.",
+    "Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits.",
     "Your iSpry physician reviews every request, twenty-four seven.",
     "ispry.ai. In an emergency, call 9 1 1.",
   ]) {
@@ -104,6 +104,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
     .join("\n");
   const vtt = await readFile(path.join(publicDir, "media", "how-ispry-works.vtt"), "utf8");
   assert.match(narration, /SAY: I Spry dot AI\. In an emergency, call 9 1 1\./);
+  assert.match(vtt, /Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits\./);
   assert.match(vtt, /ispry\.ai\./);
   assert.match(vtt, /In an emergency, call 9 1 1\./);
   assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}`, /not a diagnosis/i);
@@ -111,10 +112,13 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(stage, /\/media\/hero-1920\.jpg/);
   assert.match(stage, /#D7FF3F/);
   assert.match(stage, /Bricolage Grotesque/);
+  assert.match(stage, /\$49<\/span> a visit · or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
+  assert.match(stage, /or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
   assert.doesNotMatch(stage, /bg-peak/);
+  assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}\n${stage}`, /not a diagnosis/i);
   const mp4 = await stat(path.join(publicDir, "media", "how-ispry-works.mp4"));
   const webm = await stat(path.join(publicDir, "media", "how-ispry-works.webm"));
-  assert.ok(mp4.size > 100 * 1024 && mp4.size <= 5 * 1024 * 1024, mp4.size);
+  assert.ok(mp4.size >= 600 * 1024 && mp4.size <= 800 * 1024, mp4.size);
   assert.ok(webm.size < mp4.size, `webm ${webm.size} is not smaller than mp4 ${mp4.size}`);
   const vercel = JSON.parse(await readFile(path.join(root, "vercel.json"), "utf8"));
   const pricing = vercel.redirects.find((r) => r.source === "/pricing");

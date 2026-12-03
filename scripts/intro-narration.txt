@@ -17,8 +17,9 @@
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
 # On-screen type stays inside these facts: free Spry chat, a summary for
-# the physician, $49 a visit, $100 a month, your iSpry physician reviews
-# every request 24/7, ispry.ai, in an emergency call 911.
+# the physician, $49 a visit or $100 a month for up to 3 visits, your
+# iSpry physician reviews every request 24/7, ispry.ai, in an emergency
+# call 911.
 #
 # Music is an original bed synthesized in scripts/intro_tts.py.
 # No third-party recording. No royalty.
@@ -35,8 +36,8 @@ Free Spry chat prepares a summary for your physician.
 
 [price]
 KICKER: Cash pay
-CAPTION: $49 a visit, or $100 a month
-Forty-nine dollars a visit, or one hundred a month.
+CAPTION: $49 a visit · or $100/month for up to 3 visits
+Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits.
 
 [doctor]
 KICKER: Your iSpry physician

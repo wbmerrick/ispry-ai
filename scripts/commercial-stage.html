@@ -83,6 +83,8 @@
     padding: 0 96px 78px;
   }
   #scene-end { align-items: center; padding-bottom: 0; }
+  /* Keep the membership line above the browser's default caption band. */
+  #scene-price { padding-bottom: 240px; }
   .card {
     position: relative;
     width: 1120px;
@@ -123,34 +125,17 @@
     font: 500 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
     color: #C9CEDA;
   }
-  .prices {
-    display: flex;
-    align-items: flex-end;
-    gap: 36px;
-  }
-  .num {
-    font: 800 148px/0.86 "Bricolage Grotesque", system-ui, sans-serif;
-    letter-spacing: -0.05em;
-    color: #D7FF3F;
-  }
-  .usd {
-    font-size: 0.42em;
-    letter-spacing: 0;
-    margin-right: 4px;
-    vertical-align: 0.85em;
-  }
-  .prices .label {
-    margin-top: 8px;
-    font: 600 36px/1.2 "IBM Plex Sans", system-ui, sans-serif;
+  .price-card { width: 1280px; }
+  .price-line {
+    margin: 0;
+    font: 800 88px/1.05 "Bricolage Grotesque", system-ui, sans-serif;
+    letter-spacing: -0.045em;
     color: #F4F2EB;
   }
-  .or {
-    align-self: center;
-    margin-bottom: 28px;
-    font: 500 28px/1 "IBM Plex Mono", ui-monospace, monospace;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #A3AABB;
+  .price-line-or {
+    margin-top: 16px;
+    font-size: 52px;
+    letter-spacing: -0.035em;
   }
   .lead-line {
     margin: 0;
@@ -164,7 +149,7 @@
     color: #D7FF3F;
   }
   .end-card {
-    width: 1040px;
+    width: 1480px;
     padding: 48px 64px 52px;
     text-align: center;
   }
@@ -187,7 +172,7 @@
   .brand { font-size: 120px; }
   .end-meta {
     margin: 18px 0 0;
-    font: 600 40px/1.2 "IBM Plex Sans", system-ui, sans-serif;
+    font: 600 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
     color: #F4F2EB;
   }
   .end-review {
@@ -230,19 +215,10 @@
   </section>
 
   <section class="scene" id="scene-price">
-    <div class="card" id="price-card">
+    <div class="card price-card" id="price-card">
       <p class="kicker" id="price-kicker">Cash pay</p>
-      <div class="prices">
-        <div id="price-visit">
-          <div class="num"><span class="usd">$</span>49</div>
-          <div class="label">a visit</div>
-        </div>
-        <div class="or" id="price-or">or</div>
-        <div id="price-month">
-          <div class="num"><span class="usd">$</span>100</div>
-          <div class="label">a month</div>
-        </div>
-      </div>
+      <p class="price-line" id="price-visit-line"><span class="lime">$49</span> a visit</p>
+      <p class="price-line price-line-or" id="price-member-line">or <span class="lime">$100</span>/month for up to 3 visits</p>
     </div>
   </section>
 
@@ -258,7 +234,7 @@
     <div class="card end-card" id="end-card">
       <div class="mark end-mark" id="end-logo"></div>
       <div class="brand" id="end-word">iSpry<span class="lime">.ai</span></div>
-      <p class="end-meta" id="end-price"><span class="lime">$49</span> a visit · <span class="lime">$100</span> a month</p>
+      <p class="end-meta" id="end-price"><span class="lime">$49</span> a visit · or <span class="lime">$100</span>/month for up to 3 visits</p>
       <p class="end-review" id="end-review">Reviewed 24/7</p>
       <p class="end-911" id="end-911">In an emergency, call 911.</p>
     </div>
@@ -348,9 +324,8 @@ function renderFrame(t) {
       enter(document.getElementById("spry-title"), local, 0.05, 0.22);
     } else if (scene.id === "price") {
       enter(document.getElementById("price-kicker"), local, 0.0, 0.14);
-      enter(document.getElementById("price-visit"), local, 0.04, 0.2);
-      enter(document.getElementById("price-or"), local, 0.1, 0.16);
-      enter(document.getElementById("price-month"), local, 0.12, 0.2);
+      enter(document.getElementById("price-visit-line"), local, 0.04, 0.2);
+      enter(document.getElementById("price-member-line"), local, 0.12, 0.22);
     } else if (scene.id === "doctor") {
       enter(document.getElementById("doctor-kicker"), local, 0.0, 0.16);
       enter(document.getElementById("doctor-line"), local, 0.05, 0.18);
