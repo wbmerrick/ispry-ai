@@ -332,6 +332,19 @@ test("Stripe is called with the request idempotency key and not a second amount"
   assert.equal(calls[1].headers["Idempotency-Key"], key);
   const decoded = decodeURIComponent(calls[0].body);
   assert.match(decoded, /amount=7500/);
+  const priorCalls = [];
+  await createStripeRefund({
+    paymentIntent: "pi_abc12345",
+    requestId: REQ,
+    idempotencyKey: key,
+    amountCents: 4900,
+    env,
+    fetchImpl: async (_url, init) => {
+      priorCalls.push(init);
+      return new Response(JSON.stringify({ id: "re_prior4900", status: "succeeded", charge: "ch_abc12345" }), { status: 200 });
+    },
+  });
+  assert.match(decodeURIComponent(priorCalls[0].body), /amount=4900/);
   assert.match(decoded, new RegExp(`metadata\\[ispry_request_id\\]=${REQ}`));
   assert.doesNotMatch(decoded, PHI);
   await assert.rejects(

@@ -325,6 +325,10 @@ test("accepting a visit captures once and a replay does not capture again", asyn
   assert.equal(holdState(h.row()), "captured");
   assert.equal(settlementPlan(visitRow()).action, "void");
   assert.equal(settlementPlan(visitRow({ capture_status: "" })).action, "refund");
+  const prior = settlementPlan(visitRow({ capture_status: "", amount_cents: 4900 }));
+  assert.equal(prior.action, "refund");
+  assert.equal(prior.amountCents, 4900);
+  assert.equal(settlementPlan(visitRow({ capture_status: "", amount_cents: 1000 })).action, "needs_review");
 });
 
 test("capture and void Stripe calls reuse their idempotency keys", async () => {

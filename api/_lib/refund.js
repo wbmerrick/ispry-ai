@@ -20,6 +20,13 @@ import {
 } from "./visit-checkout.js";
 
 export const VISIT_FEE_CENTS = 7500;
+// Visits authorized at the previous price still refund for the amount charged.
+export const PRIOR_VISIT_FEE_CENTS = [4900];
+
+export function isVisitFeeCents(cents) {
+  const n = Number(cents);
+  return n === VISIT_FEE_CENTS || PRIOR_VISIT_FEE_CENTS.includes(n);
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFUND_STATUS = new Set(["pending", "succeeded", "failed", "partial", "member_flagged", "needs_review"]);
@@ -129,10 +136,12 @@ export function settlementPlan(row) {
       idempotencyKey: visitVoidKey(row.id),
     };
   }
-  if (Number(row.amount_cents) !== VISIT_FEE_CENTS) return { action: "needs_review", detail: "amount_mismatch" };
+  const amountCents = Number(row.amount_cents);
+  if (!isVisitFeeCents(amountCents)) return { action: "needs_review", detail: "amount_mismatch" };
   if (!paymentIntent && !charge) return { action: "needs_review", detail: "no_charge" };
   return {
     action: "refund",
+    amountCents,
     paymentIntent,
     charge,
     idempotencyKey: refundIdempotencyKey(row.id),
@@ -697,7 +706,7 @@ export async function recordRefundFailed(refund, opts = {}) {
   return { matched: true, requestId: row.id, refundStatus: "failed" };
 }
 
-export async function createStripeRefund({ paymentIntent, charge, requestId, idempotencyKey, env, fetchImpl } = {}) {
+export async function createStripeRefund({ paymentIntent, charge, requestId, idempotencyKey, amountCents, env, fetchImpl } = {}) {
   const key = String((env || process.env).STRIPE_SECRET_KEY || "").trim();
   const idem = String(idempotencyKey || "");
   if (!key) {
@@ -713,7 +722,8 @@ export async function createStripeRefund({ paymentIntent, charge, requestId, ide
   const body = new URLSearchParams();
   if (paymentIntent) body.set("payment_intent", paymentIntent);
   else body.set("charge", charge);
-  body.set("amount", String(VISIT_FEE_CENTS));
+  const amount = isVisitFeeCents(amountCents) ? Number(amountCents) : VISIT_FEE_CENTS;
+  body.set("amount", String(amount));
   body.set("reason", "requested_by_customer");
   body.set("metadata[ispry_request_id]", safeRequestId(requestId));
   const fetchFn = fetchImpl || fetch;
@@ -928,6 +938,7 @@ export async function settleIneligible(requestId, actor, deps) {
       charge: plan.charge,
       requestId: id,
       idempotencyKey: plan.idempotencyKey,
+      amountCents: plan.amountCents,
     });
   } catch (e) {
     const code = safeCode(e?.code, "stripe_error");
