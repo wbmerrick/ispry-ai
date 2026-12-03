@@ -42,7 +42,7 @@ function visitRow(extra = {}) {
     plan: "visit",
     source: "checkout",
     email: "patient@example.com",
-    amount_cents: 4900,
+    amount_cents: 7500,
     stripe_payment_intent_id: "pi_abc12345",
     decision: "",
     refund_status: "",
@@ -119,7 +119,7 @@ test("checkout sessions authorize the card and ignore a condition", async () => 
   const decoded = decodeURIComponent(body.toString());
   assert.match(decoded, /\[capture_method\]=manual/);
   assert.match(decoded, /payment_method_types\[0\]=card/);
-  assert.match(decoded, /\[unit_amount\]=4900/);
+  assert.match(decoded, /\[unit_amount\]=7500/);
   assert.match(decoded, new RegExp(`\\[ispry_request_id\\]=${REQ}`));
   assert.doesNotMatch(decoded, /sinus|condition/i);
   const calls = [];
@@ -237,7 +237,7 @@ test("capture and void do nothing to Stripe when the capture columns are missing
     id: "cs_test_abc12345",
     mode: "payment",
     payment_status: "paid",
-    amount_total: 4900,
+    amount_total: 7500,
     payment_intent: "pi_abc12345",
     customer: "cus_abc12345",
     customer_details: { email: "patient@example.com" },
@@ -380,7 +380,7 @@ test("an unpaid manual checkout is an authorization and a paid one is a charge",
       object: {
         mode: "payment",
         payment_status: "unpaid",
-        amount_total: 4900,
+        amount_total: 7500,
         currency: "usd",
         customer: "cus_abc",
         customer_details: { email: "patient@example.com" },
@@ -396,7 +396,7 @@ test("an unpaid manual checkout is an authorization and a paid one is a charge",
     metadata: { ispry_capture: "manual", condition: "UTI" },
   }), true);
   assert.doesNotMatch(JSON.stringify(authorized), /UTI/);
-  const copy = patientPaymentCopy({ plan: "visit", amount: "$49.00 USD", stage: "authorized" });
+  const copy = patientPaymentCopy({ plan: "visit", amount: "$75.00 USD", stage: "authorized" });
   assert.match(copy.subject, /authorized/);
   assert.match(copy.text, /charges that amount only after your physician accepts/);
   assert.match(copy.text, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
@@ -404,7 +404,7 @@ test("an unpaid manual checkout is an authorization and a paid one is a charge",
 
   const paid = planStripeEvent({
     type: "checkout.session.completed",
-    data: { object: { mode: "payment", payment_status: "paid", amount_total: 4900, currency: "usd", customer_details: { email: "patient@example.com" } } },
+    data: { object: { mode: "payment", payment_status: "paid", amount_total: 7500, currency: "usd", customer_details: { email: "patient@example.com" } } },
   });
   assert.match(paid.title, /PAID/);
   assert.equal(paid.patientMail.stage, "paid");
@@ -538,8 +538,8 @@ test("public pages say the card is authorized and keep the ineligible refund sen
   const root = path.join(import.meta.dirname, "..", "public");
   for (const name of ["index.html", "pricing.html", "terms.html", "good-faith-estimate.html"]) {
     const html = await readFile(path.join(root, name), "utf8");
-    assert.match(html, /authorized for \$49/, name);
-    assert.match(html, /charges it only after your physician accepts|charges that \$49 only after your physician accepts/, name);
+    assert.match(html, /authorized for \$75/, name);
+    assert.match(html, /charges it only after your physician accepts|charges that \$75 only after your physician accepts/, name);
     assert.match(html, /full refund of the iSpry visit fee as soon as the request is found ineligible/, name);
   }
   const sql = await readFile(path.join(import.meta.dirname, "..", "supabase/migrations/20261128210000_ispry_visit_authorization.sql"), "utf8");

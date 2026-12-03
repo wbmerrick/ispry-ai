@@ -1,7 +1,7 @@
 // Ineligibility refunds for a recorded visit.
-// A physician marks ispry_requests.ineligible. A $49 one-time visit is refunded
+// A physician marks ispry_requests.ineligible. A $75 one-time visit is refunded
 // in Stripe with an idempotency key derived from the request id. A membership
-// visit does not refund the $100 subscription: visits are counted from Akute
+// visit does not refund the $125 subscription: visits are counted from Akute
 // appointments, and there is no credit balance to restore. That case is flagged
 // to the physician. No symptoms or message text are stored or emailed.
 
@@ -19,7 +19,7 @@ import {
   visitVoidKey,
 } from "./visit-checkout.js";
 
-export const VISIT_FEE_CENTS = 4900;
+export const VISIT_FEE_CENTS = 7500;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFUND_STATUS = new Set(["pending", "succeeded", "failed", "partial", "member_flagged", "needs_review"]);
@@ -142,7 +142,7 @@ export function settlementPlan(row) {
 export function physicianMemberFlagText(requestId) {
   return [
     "A membership visit was marked ineligible.",
-    "The $100 subscription was not refunded.",
+    "The $125 subscription was not refunded.",
     "Visits are counted from chart appointments, not a credit balance, so no visit credit was restored automatically.",
     `Review id: ${safeRequestId(requestId) || "unknown"}.`,
     "If an appointment should not count, cancel it in the chart.",

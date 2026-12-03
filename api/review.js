@@ -1,5 +1,5 @@
 // Physician review action.
-// POST { id, decision: "accepted" } captures an authorized $49 visit.
+// POST { id, decision: "accepted" } captures an authorized $75 visit.
 // POST { id, decision: "ineligible" } releases an uncaptured hold, or refunds
 // a visit that was already captured, or flags a membership visit.
 // GET lists recent rows without the patient email. Only a confirmed
