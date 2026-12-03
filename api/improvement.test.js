@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203c"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203e"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -87,10 +87,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(html, new RegExp(`aria-label="How iSpry works — ${caption[1]}-second television spot"`));
   const transcript = html.match(/<details class="transcript">[\s\S]*?<\/details>/)[0];
   for (const line of [
-    "iSpry.ai. Be seen NOW. Skip the waiting room.",
-    "Free Spry prepares a summary for your physician.",
+    "iSpry.ai. Be seen NOW. Skip the drive and the waiting room.",
+    "Use the iSpry chat to create a summary for your physician to review.",
     "Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits.",
-    "Your iSpry physician reviews every request, 24 hours a day, seven days a week.",
+    "Your physician, 24 hours a day, seven days a week.",
     "In an emergency, call 9 1 1.",
   ]) {
     assert.ok(transcript.includes(line), line);
@@ -103,12 +103,13 @@ test("the video poster is a small webp and clean paths redirect", async () => {
     .filter((line) => !line.trim().startsWith("#"))
     .join("\n");
   const vtt = await readFile(path.join(publicDir, "media", "how-ispry-works.vtt"), "utf8");
-  assert.match(narration, /SAY: I Spry dot AI\. Be seen NOW! Skip the waiting room\./);
+  assert.match(narration, /SAY: I Spry dot AI\. Be seen NOW! Skip the drive and the waiting room\./);
   assert.match(narration, /SAY: In an emergency, call 9 1 1\./);
   assert.match(vtt, /iSpry\.ai\./);
   assert.match(vtt, /Be seen NOW\./);
-  assert.match(vtt, /Skip the waiting room\./);
+  assert.match(vtt, /Skip the drive and the waiting room\./);
   assert.match(vtt, /Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits\./);
+  assert.match(vtt, /Use the iSpry chat to create a summary for your physician to review\./);
   assert.match(vtt, /24 hours a day, seven days a week/);
   assert.match(vtt, /In an emergency, call 9 1 1\./);
   assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}`, /not a diagnosis/i);
@@ -119,7 +120,9 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(stage, /\$49<\/span> a visit · or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
   assert.match(stage, /or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
   assert.match(stage, /Be seen <span class="lime">NOW<\/span>\./);
-  assert.match(stage, /Skip the waiting room\./);
+  assert.match(stage, /Skip the drive and the waiting room\./);
+  assert.match(stage, /Use the <span class="lime">iSpry<\/span> chat/);
+  assert.match(stage, /for your physician to review/);
   assert.match(stage, /24 hours a day, seven days a week/);
   assert.doesNotMatch(stage, /24\/7/);
   assert.doesNotMatch(stage, /bg-peak/);

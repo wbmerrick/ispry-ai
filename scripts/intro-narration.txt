@@ -16,9 +16,9 @@
 # same ink wash, site type, and a clean card per beat. No physician name,
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
-# On-screen type stays inside these facts: free Spry chat, a summary for
-# the physician, $49 a visit or $100 a month for up to 3 visits, your
-# iSpry physician reviews every request 24 hours a day, seven days a
+# On-screen type stays inside these facts: use the iSpry chat to create
+# a summary for the physician to review, $49 a visit or $100 a month for
+# up to 3 visits, your iSpry physician, 24 hours a day, seven days a
 # week, ispry.ai, in an emergency call 911.
 #
 # Music is an original bed synthesized in scripts/intro_tts.py.
@@ -29,13 +29,15 @@ KICKER: iSpry.ai
 CAPTION: Be seen NOW.
 # Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
 # NOW! is the stress Kokoro will put on "now". The caption stays "Be seen NOW."
-SAY: I Spry dot AI. Be seen NOW! Skip the waiting room.
-iSpry.ai. Be seen NOW. Skip the waiting room.
+SAY: I Spry dot AI. Be seen NOW! Skip the drive and the waiting room.
+iSpry.ai. Be seen NOW. Skip the drive and the waiting room.
 
 [spry]
-KICKER: Free Spry chat
-CAPTION: A summary for your physician
-Free Spry prepares a summary for your physician.
+KICKER: iSpry chat
+CAPTION: A summary for your physician to review
+# "ispry" as one word is "iss-pree". SAY uses "I Spry" so it is "eye spry".
+SAY: Use the I Spry chat to create a summary for your physician to review.
+Use the iSpry chat to create a summary for your physician to review.
 
 [price]
 KICKER: Cash pay
@@ -44,11 +46,12 @@ Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to thr
 
 [doctor]
 KICKER: Your iSpry physician
-CAPTION: Reviews every request, 24 hours a day, seven days a week
+CAPTION: 24 hours a day, seven days a week
 # Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
-# The caption and the homepage transcript stay "Your iSpry physician".
-SAY: Your I Spry physician reviews every request, 24 hours a day, seven days a week.
-Your iSpry physician reviews every request, 24 hours a day, seven days a week.
+# "Your iSpry" is on the card. Speech drops the brand here so
+# "Skip the drive and the waiting room" still fits in 20 seconds.
+SAY: Your physician, 24 hours a day, seven days a week.
+Your physician, 24 hours a day, seven days a week.
 
 [end]
 KICKER: ispry.ai

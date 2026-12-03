@@ -189,10 +189,10 @@ def emphasize_now(samples: np.ndarray, sr: int) -> np.ndarray:
     Kokoro reads "NOW!" higher than a flat "now", and this extra gain
     keeps that syllable the loudest word in "Be seen NOW" after the mix.
     The window is where af_heart at speed 1.0 places the syllable in
-    "I Spry dot AI. Be seen NOW! Skip the waiting room."
+    "I Spry dot AI. Be seen NOW! Skip the drive and the waiting room."
     """
     audio = samples.astype(np.float32).copy()
-    start = int(1.62 * sr)
+    start = int(1.64 * sr)
     end = int(1.96 * sr)
     if not (0 <= start < end <= len(audio)):
         return audio
