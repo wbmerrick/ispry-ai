@@ -120,6 +120,19 @@
     color: #F4F2EB;
   }
   h1 { font-size: 104px; }
+  .hook-card { width: 1180px; }
+  .hook-brand {
+    margin: 0 0 10px;
+    font: 800 72px/0.95 "Bricolage Grotesque", system-ui, sans-serif;
+    letter-spacing: -0.045em;
+    color: #F4F2EB;
+  }
+  .hook-card h1 { font-size: 108px; }
+  .hook-sub {
+    margin: 18px 0 0;
+    font: 600 52px/1.15 "IBM Plex Sans", system-ui, sans-serif;
+    color: #F4F2EB;
+  }
   .sub {
     margin: 18px 0 0;
     font: 500 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
@@ -200,9 +213,10 @@
   </div>
 
   <section class="scene" id="scene-hook">
-    <div class="card" id="hook-card">
-      <p class="kicker" id="hook-kicker">iSpry.ai</p>
-      <h1 id="hook-title">Skip the<br>waiting room<span class="lime">.</span></h1>
+    <div class="card hook-card" id="hook-card">
+      <p class="hook-brand" id="hook-kicker">iSpry<span class="lime">.ai</span></p>
+      <h1 id="hook-title">Be seen <span class="lime">NOW</span>.</h1>
+      <p class="hook-sub" id="hook-sub">Skip the waiting room.</p>
     </div>
   </section>
 
@@ -316,8 +330,9 @@ function renderFrame(t) {
     const local = t - scene.start;
     if (local < -0.02 || local > scene.duration + 0.02) continue;
     if (scene.id === "hook") {
-      enter(document.getElementById("hook-kicker"), local, 0.0, 0.18);
-      enter(document.getElementById("hook-title"), local, 0.04, 0.22);
+      enter(document.getElementById("hook-kicker"), local, 0.0, 0.16);
+      enter(document.getElementById("hook-title"), local, 0.05, 0.2);
+      enter(document.getElementById("hook-sub"), local, 0.12, 0.2);
     } else if (scene.id === "spry") {
       enter(document.getElementById("spry-kicker"), local, 0.0, 0.16);
       enter(document.getElementById("spry-title"), local, 0.05, 0.22);

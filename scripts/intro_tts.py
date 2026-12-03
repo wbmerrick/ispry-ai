@@ -183,6 +183,25 @@ def music_bed(n: int, sr: int, voice: np.ndarray | None = None) -> np.ndarray:
     return (stereo / peak * 0.32).astype(np.float32)
 
 
+def emphasize_now(samples: np.ndarray, sr: int) -> np.ndarray:
+    """Lift the stressed NOW in the opener.
+
+    Kokoro reads "NOW!" higher than a flat "now", and this extra gain
+    keeps that syllable the loudest word in "Be seen NOW" after the mix.
+    The window is where af_heart at speed 1.0 places the syllable in
+    "I Spry dot AI. Be seen NOW! Skip the waiting room."
+    """
+    audio = samples.astype(np.float32).copy()
+    start = int(1.62 * sr)
+    end = int(1.96 * sr)
+    if not (0 <= start < end <= len(audio)):
+        return audio
+    ramp = np.linspace(0, np.pi, end - start, dtype=np.float32)
+    window = (0.5 - 0.5 * np.cos(ramp)).astype(np.float32)
+    audio[start:end] *= 1 + 0.9 * window
+    return audio
+
+
 def to_vtt_time(seconds: float) -> str:
     ms = int(round(seconds * 1000))
     h, ms = divmod(ms, 3600000)
@@ -261,6 +280,9 @@ def main() -> None:
         samples, sample_rate = kokoro.create(spoken, **create_kwargs)
         if sample_rate != sr:
             raise SystemExit(f"Unexpected sample rate {sample_rate}")
+        samples = samples.astype(np.float32)
+        if "NOW!" in spoken:
+            samples = emphasize_now(samples, sr)
         this_lead = lead if index == 0 else 0
         this_tail = end_tail if index == len(scenes) - 1 else tail
         audio = np.concatenate([silence(this_lead), samples.astype(np.float32), silence(this_tail)])
