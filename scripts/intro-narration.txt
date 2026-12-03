@@ -18,8 +18,8 @@
 #
 # On-screen type stays inside these facts: free Spry chat, a summary for
 # the physician, $49 a visit or $100 a month for up to 3 visits, your
-# iSpry physician reviews every request 24/7, ispry.ai, in an emergency
-# call 911.
+# iSpry physician reviews every request 24 hours a day, seven days a
+# week, ispry.ai, in an emergency call 911.
 #
 # Music is an original bed synthesized in scripts/intro_tts.py.
 # No third-party recording. No royalty.
@@ -41,11 +41,11 @@ Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to thr
 
 [doctor]
 KICKER: Your iSpry physician
-CAPTION: Reviews every request, 24/7
+CAPTION: Reviews every request, 24 hours a day, seven days a week
 # Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
 # The caption and the homepage transcript stay "Your iSpry physician".
-SAY: Your I Spry physician reviews every request, twenty-four seven.
-Your iSpry physician reviews every request, twenty-four seven.
+SAY: Your I Spry physician reviews every request, 24 hours a day, seven days a week.
+Your iSpry physician reviews every request, 24 hours a day, seven days a week.
 
 [end]
 KICKER: ispry.ai
