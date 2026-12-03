@@ -133,6 +133,12 @@
     font: 600 52px/1.15 "IBM Plex Sans", system-ui, sans-serif;
     color: #F4F2EB;
   }
+  .spry-card { width: 1460px; }
+  .spry-card h1 {
+    font-size: 68px;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
   .sub {
     margin: 18px 0 0;
     font: 500 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
@@ -221,9 +227,8 @@
   </section>
 
   <section class="scene" id="scene-spry">
-    <div class="card" id="spry-card">
-      <p class="kicker" id="spry-kicker">Free Spry chat</p>
-      <h1 id="spry-title">A summary for<br>your physician<span class="lime">.</span></h1>
+    <div class="card spry-card" id="spry-card">
+      <h1 id="spry-title">Use the <span class="lime">iSpry</span> chat<br>to create a summary<br>for your physician to review.</h1>
     </div>
   </section>
 
@@ -238,7 +243,6 @@
   <section class="scene" id="scene-doctor">
     <div class="card" id="doctor-card">
       <p class="kicker" id="doctor-kicker">Your iSpry physician</p>
-      <p class="lead-line" id="doctor-line">Reviews every request</p>
       <p class="hours" id="doctor-big">24 hours a day,<br>seven days a week</p>
     </div>
   </section>
