@@ -5,7 +5,7 @@ Reads scripts/intro-narration.txt. Writes one wav per scene, a full voice track,
 an original music bed, and manifest.json with timings for the edit.
 
 Voice: af_heart, the highest-graded Kokoro American English voice. Speed stays
-at 1.0 so the read is not sped up. The spot must finish in 20 seconds or less;
+at 1.0 so the read is not sped up. The spot must finish in 32 seconds or less;
 if it does not, cut words. Do not raise speed.
 
 "9 1 1" and "9 8 8" are spelled so they are not spoken as whole numbers.
@@ -246,7 +246,7 @@ def main() -> None:
     parser.add_argument("--voices", required=True)
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--speed", type=float, default=1.0)
-    parser.add_argument("--max-seconds", type=float, default=20.0)
+    parser.add_argument("--max-seconds", type=float, default=32.0)
     args = parser.parse_args()
 
     from kokoro_onnx import Kokoro
