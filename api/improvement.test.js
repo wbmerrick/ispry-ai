@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203g"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203g"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203g"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203g"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203h"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203h"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203h"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203h"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -87,10 +87,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(html, new RegExp(`aria-label="How iSpry works — ${caption[1]}-second television spot"`));
   const transcript = html.match(/<details class="transcript">[\s\S]*?<\/details>/)[0];
   for (const line of [
-    "iSpry.ai. Be seen NOW. Skip the drive and the waiting room.",
+    "iSpry.ai, be seen now, and skip the drive and the waiting room.",
     "Use the iSpry chat to create a summary for your physician to review.",
     "Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits.",
-    "iSpry's unique chat intake allows your concerns to be addressed by a physician 24 hours a day, 7 days a week. Each visit will be addressed within 24 hours of intake submission.",
+    "With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission.",
     "In an emergency, call 9 1 1.",
   ]) {
     assert.ok(transcript.includes(line), line);
@@ -103,15 +103,13 @@ test("the video poster is a small webp and clean paths redirect", async () => {
     .filter((line) => !line.trim().startsWith("#"))
     .join("\n");
   const vtt = await readFile(path.join(publicDir, "media", "how-ispry-works.vtt"), "utf8");
-  assert.match(narration, /SAY: I Spry dot AI\. Be seen NOW! Skip the drive and the waiting room\./);
+  assert.match(narration, /SAY: I Spry dot AI, be seen now, and skip the drive and the waiting room\./);
   assert.match(narration, /SAY: In an emergency, call 9 1 1\./);
-  assert.match(vtt, /iSpry\.ai\./);
-  assert.match(vtt, /Be seen NOW\./);
-  assert.match(vtt, /Skip the drive and the waiting room\./);
+  assert.match(vtt, /iSpry\.ai,/);
+  assert.match(vtt, /be seen now, and skip the drive and the waiting room\./);
   assert.match(vtt, /Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits\./);
   assert.match(vtt, /Use the iSpry chat to create a summary for your physician to review\./);
-  assert.match(vtt, /iSpry's unique chat intake allows your concerns to be addressed by a physician 24 hours a day, 7 days a week\./);
-  assert.match(vtt, /Each visit will be addressed within 24 hours of intake submission\./);
+  assert.match(vtt, /With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission\./);
   assert.match(vtt, /In an emergency, call 9 1 1\./);
   assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}`, /not a diagnosis/i);
   const stage = await readFile(path.join(root, "scripts", "commercial-stage.html"), "utf8");

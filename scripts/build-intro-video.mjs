@@ -426,11 +426,11 @@ async function validate(manifest, mp4, vttPath) {
   if (/older review cutoff/i.test(html)) throw new Error("Older-cutoff note is still on the homepage");
   if (!transcript.includes(manifest.scenes[0].text)) throw new Error("Transcript does not include the narration");
   const hook = manifest.scenes.find((scene) => scene.id === "hook");
-  if (!hook || !/I Spry dot AI\./.test(hook.say || "")) {
-    throw new Error('The URL must be spoken as "I Spry dot AI." so the letters flow.');
+  if (!hook || !/I Spry dot AI\b/.test(hook.say || "")) {
+    throw new Error('The URL must be spoken as "I Spry dot AI" so the letters flow.');
   }
-  if (!/Be seen NOW!/.test(hook.say || "")) {
-    throw new Error('The opener must stress NOW.');
+  if (!/be seen now, and skip the drive and the waiting room/i.test(hook.say || "")) {
+    throw new Error("The opener must connect the brand, now, and the drive in one phrase.");
   }
   const end = manifest.scenes.find((scene) => scene.id === "end");
   if (!end || !/call 9 1 1\./.test(end.say || "")) {
