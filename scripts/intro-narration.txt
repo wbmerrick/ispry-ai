@@ -29,8 +29,8 @@ KICKER: iSpry.ai
 CAPTION: Be seen NOW.
 # Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
 # NOW! is the stress Kokoro will put on "now". The caption stays "Be seen NOW."
-SAY: I Spry dot AI. Be seen NOW! Skip the waiting room.
-iSpry.ai. Be seen NOW. Skip the waiting room.
+SAY: I Spry dot AI. Be seen NOW! Skip the drive and the waiting room.
+iSpry.ai. Be seen NOW. Skip the drive and the waiting room.
 
 [spry]
 KICKER: iSpry chat
@@ -48,10 +48,10 @@ Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to thr
 KICKER: Your iSpry physician
 CAPTION: 24 hours a day, seven days a week
 # Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
-# "reviews every request" is cut so the longer Spry line still fits in 20s.
-# The caption and the homepage transcript stay "Your iSpry physician".
-SAY: Your I Spry physician, 24 hours a day, seven days a week.
-Your iSpry physician, 24 hours a day, seven days a week.
+# "Your iSpry" is on the card. Speech drops the brand here so
+# "Skip the drive and the waiting room" still fits in 20 seconds.
+SAY: Your physician, 24 hours a day, seven days a week.
+Your physician, 24 hours a day, seven days a week.
 
 [end]
 KICKER: ispry.ai
