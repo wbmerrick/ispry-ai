@@ -2,7 +2,7 @@
 # Build the homepage television spot: one cut, 20 seconds or less.
 #
 # What it makes
-#   public/media/how-ispry-works.mp4     1920x1080, 30 fps, H.264, AAC, faststart
+#   public/media/how-ispry-works.mp4     1280x720, 30 fps, H.264, AAC, faststart, about 600–800 KB
 #   public/media/how-ispry-works.webm    VP9 + Opus
 #   public/media/how-ispry-works-poster.webp
 #   public/media/how-ispry-works.vtt     spoken captions, not burned into the picture

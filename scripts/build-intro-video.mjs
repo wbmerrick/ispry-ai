@@ -6,10 +6,10 @@
  * (public/media/hero-1920.jpg) with the site's ink wash, type, and one
  * card per beat. No account is created and no clinical page is captured.
  *
- * Picture is 1920x1080 at 30 fps. Closed captions are the VTT track only.
- * The spoken read stays at Kokoro speed 1.0 and the whole spot, end card
- * included, is 20 seconds or less. Aim near 15. The web mp4 stays at or
- * under about 5 MB.
+ * Picture is authored at 1920x1080 and delivered at 1280x720, 30 fps, so
+ * the homepage mp4 stays about 600–800 KB. Closed captions are the VTT
+ * track only. The spoken read stays at Kokoro speed 1.0 and the whole
+ * spot, end card included, is 20 seconds or less. Aim near 15.
  *
  * Run via scripts/build-intro-video.sh
  */
@@ -34,6 +34,10 @@ const STAGE_TEMPLATE = path.join(ROOT, "scripts", "commercial-stage.html");
 const FPS = 30;
 const OUT_W = 1920;
 const OUT_H = 1080;
+const DELIVER_W = 1280;
+const DELIVER_H = 720;
+const MP4_MIN = 600 * 1024;
+const MP4_MAX = 800 * 1024;
 const MAX_SECONDS = 20;
 
 function contentType(file) {
@@ -211,34 +215,50 @@ async function encodeVideo(frames, audio, outFile, { copyVideoFrom = "" } = {}) 
       "-y", "-i", copyVideoFrom, "-i", audio,
       "-map", "0:v:0", "-map", "1:a:0",
       "-c:v", "copy",
-      "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+      "-c:a", "aac", "-b:a", "64k", "-ar", "48000", "-ac", "2",
       "-movflags", "+faststart",
       "-shortest",
       outFile,
     ]);
     return outFile;
   }
-  let crf = 20;
+  const seconds = frames / FPS;
+  const audioBits = 64 * 1000;
+  const overhead = 24 * 1024;
+  const target = 700 * 1024;
+  let videoKbps = Math.round(((target - overhead) * 8 - audioBits * seconds) / seconds / 1000);
+  videoKbps = Math.max(160, Math.min(520, videoKbps));
   let last = "";
-  for (; crf <= 32; crf += 3) {
-    last = path.join(WORK, `cut-${crf}.mp4`);
+  let size = 0;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    last = path.join(WORK, `cut-${videoKbps}.mp4`);
     await run("ffmpeg", [
       "-y",
       "-framerate", String(FPS),
       "-i", path.join(FRAMES, "%04d.jpg"),
       "-i", audio,
       "-map", "0:v:0", "-map", "1:a:0",
-      "-c:v", "libx264", "-preset", "slow", "-crf", String(crf),
+      "-vf", `scale=${DELIVER_W}:${DELIVER_H}:flags=lanczos`,
+      "-c:v", "libx264", "-preset", "slow", "-b:v", `${videoKbps}k`,
+      "-maxrate", `${Math.round(videoKbps * 1.45)}k`,
+      "-bufsize", `${videoKbps * 2}k`,
       "-pix_fmt", "yuv420p", "-r", String(FPS),
       "-af", "alimiter=limit=0.76:level=false",
-      "-c:a", "aac", "-b:a", "128k", "-ac", "2",
+      "-c:a", "aac", "-b:a", "64k", "-ar", "48000", "-ac", "2",
       "-movflags", "+faststart",
       "-shortest",
       last,
     ]);
-    const size = (await stat(last)).size;
-    console.log(`mp4 crf ${crf} ${(size / 1048576).toFixed(2)} MB`);
-    if (size <= 5 * 1024 * 1024) break;
+    size = (await stat(last)).size;
+    console.log(`mp4 ${videoKbps}k ${(size / 1024).toFixed(0)} KB`);
+    if (size >= MP4_MIN && size <= MP4_MAX) break;
+    const ratio = target / size;
+    const next = Math.max(120, Math.min(640, Math.round(videoKbps * ratio)));
+    if (next === videoKbps) break;
+    videoKbps = next;
+  }
+  if (size < MP4_MIN || size > MP4_MAX) {
+    throw new Error(`mp4 is ${(size / 1024).toFixed(0)} KB, outside 600–800 KB`);
   }
   await copyFile(last, outFile);
   return outFile;
@@ -246,13 +266,22 @@ async function encodeVideo(frames, audio, outFile, { copyVideoFrom = "" } = {}) 
 
 async function encodeWebm(mp4) {
   const out = path.join(PUBLIC, "media", "how-ispry-works.webm");
-  await run("ffmpeg", [
-    "-y", "-i", mp4,
-    "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36",
-    "-row-mt", "1", "-cpu-used", "3", "-deadline", "good",
-    "-c:a", "libopus", "-b:a", "96k", "-ac", "2",
-    out,
-  ]);
+  const mp4Size = (await stat(mp4)).size;
+  let crf = 34;
+  let size = Infinity;
+  for (let attempt = 0; attempt < 4 && size >= mp4Size; attempt++) {
+    await run("ffmpeg", [
+      "-y", "-i", mp4,
+      "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", String(crf),
+      "-row-mt", "1", "-cpu-used", "3", "-deadline", "good",
+      "-c:a", "libopus", "-b:a", "64k", "-ac", "2",
+      out,
+    ]);
+    size = (await stat(out)).size;
+    console.log(`webm crf ${crf} ${(size / 1024).toFixed(0)} KB`);
+    crf += 3;
+  }
+  if (size >= mp4Size) throw new Error(`webm ${(size / 1024).toFixed(0)} KB is not smaller than the mp4`);
   return out;
 }
 
@@ -385,8 +414,8 @@ async function validate(manifest, mp4, vttPath) {
   const dur = Number(probed.format.duration);
   if (!(dur > 0) || dur > MAX_SECONDS) throw new Error(`Duration ${dur}s is outside 0–${MAX_SECONDS}s`);
   const video = probed.streams.find((s) => s.codec_name === "h264") || probed.streams[0];
-  if (Number(video.width) !== OUT_W || Number(video.height) !== OUT_H) {
-    throw new Error(`Expected ${OUT_W}x${OUT_H}, got ${video.width}x${video.height}`);
+  if (Number(video.width) !== DELIVER_W || Number(video.height) !== DELIVER_H) {
+    throw new Error(`Expected ${DELIVER_W}x${DELIVER_H}, got ${video.width}x${video.height}`);
   }
   const narration = await readFile(path.join(ROOT, "scripts", "intro-narration.txt"), "utf8");
   const html = await readFile(path.join(PUBLIC, "index.html"), "utf8");
@@ -396,9 +425,16 @@ async function validate(manifest, mp4, vttPath) {
   }
   if (/older review cutoff/i.test(html)) throw new Error("Older-cutoff note is still on the homepage");
   if (!transcript.includes(manifest.scenes[0].text)) throw new Error("Transcript does not include the narration");
-  const end = manifest.scenes.find((scene) => scene.id === "end");
-  if (!end || !/I Spry dot AI\./.test(end.say || "")) {
+  const hook = manifest.scenes.find((scene) => scene.id === "hook");
+  if (!hook || !/I Spry dot AI\./.test(hook.say || "")) {
     throw new Error('The URL must be spoken as "I Spry dot AI." so the letters flow.');
+  }
+  if (!/Be seen NOW!/.test(hook.say || "")) {
+    throw new Error('The opener must stress NOW.');
+  }
+  const end = manifest.scenes.find((scene) => scene.id === "end");
+  if (!end || !/call 9 1 1\./.test(end.say || "")) {
+    throw new Error("The ending must still say to call 9 1 1.");
   }
   const stage = await readFile(STAGE_TEMPLATE, "utf8");
   const narrationBody = narration
@@ -413,7 +449,9 @@ async function validate(manifest, mp4, vttPath) {
   if (!stage.includes("/media/hero-1920.jpg")) throw new Error("Stage is not using the homepage hero");
   if (/bg-peak/.test(stage)) throw new Error("Stage still uses the old peak background");
   const mp4Size = (await stat(mp4)).size;
-  if (mp4Size > 5 * 1024 * 1024) throw new Error(`mp4 is ${(mp4Size / 1048576).toFixed(2)} MB, over 5 MB`);
+  if (mp4Size < MP4_MIN || mp4Size > MP4_MAX) {
+    throw new Error(`mp4 is ${(mp4Size / 1024).toFixed(0)} KB, outside 600–800 KB`);
+  }
   const loud = await measureLoudness(mp4);
   console.log(`loudness I=${loud.integrated} LUFS peak=${loud.peak} dBFS duration=${dur}`);
   if (loud.integrated < -17.4 || loud.integrated > -14.6) {
