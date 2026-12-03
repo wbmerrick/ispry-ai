@@ -232,6 +232,7 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /included membership visit does not refund the \$100|An included visit we find ineligible does not refund the \$100/);
   assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
   assert.match(home, /ask-line">Just ask/);
+  assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">Physician-reviewed Telehealth built for Tennessee<\/p>\s*<p class="lede">/);
   assert.match(home, /id="starters"/);
   assert.doesNotMatch(home, /class="fact-band"/);
   assert.doesNotMatch(home, /class="beats"/);
