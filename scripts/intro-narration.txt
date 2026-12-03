@@ -27,10 +27,10 @@
 [hook]
 KICKER: iSpry.ai
 CAPTION: Be seen NOW.
-# Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
-# NOW! is the stress Kokoro will put on "now". The caption stays "Be seen NOW."
-SAY: I Spry dot AI. Be seen NOW! Skip the drive and the waiting room.
-iSpry.ai. Be seen NOW. Skip the drive and the waiting room.
+# Spoken as one phrase so the URL, "now", and the drive line connect.
+# "I Spry" is "eye spry". The card still shows "Be seen NOW."
+SAY: I Spry dot AI, be seen now, and skip the drive and the waiting room.
+iSpry.ai, be seen now, and skip the drive and the waiting room.
 
 [spry]
 KICKER: iSpry chat
@@ -47,9 +47,10 @@ Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up 
 [doctor]
 KICKER: Your iSpry physician
 CAPTION: 24 hours a day, 7 days a week
-# "I Spry's" is spoken "eye sprize". SAY uses "I Spry" so it is "eye spry".
-SAY: I Spry unique chat intake allows your concerns to be addressed by a physician 24 hours a day, seven days a week. Each visit will be addressed within 24 hours of intake submission.
-iSpry's unique chat intake allows your concerns to be addressed by a physician 24 hours a day, 7 days a week. Each visit will be addressed within 24 hours of intake submission.
+# "I Spry's" is spoken "eye sprize". "With I Spry" stays "eye spry",
+# and the active wording avoids the mashed "to be addressed".
+SAY: With I Spry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission.
+With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission.
 
 [end]
 KICKER: ispry.ai
