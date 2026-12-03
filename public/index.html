@@ -87,6 +87,7 @@ h1.brand-hero span{color:var(--acc)}
 .ask-line{margin:14px 0 0;font:700 clamp(28px,5vw,48px)/1.05 var(--disp);letter-spacing:-.03em;color:var(--tx);animation:heroIn .65s ease .08s both}
 .ask-line span{color:var(--acc)}
 .hero-sub{margin:14px auto 0;max-width:40rem;min-height:1.35em;font:600 clamp(17px,2.15vw,23px)/1.35 var(--sans);letter-spacing:-.02em;color:var(--tx);text-shadow:0 1px 16px rgba(0,0,0,.55);white-space:nowrap;animation:heroIn .65s ease .11s both}
+.hero-sub-accent{color:var(--acc)}
 .lede{margin:14px auto 22px;max-width:560px;font-size:clamp(16px,1.8vw,19px);color:#B8BFCF;line-height:1.45;animation:heroIn .65s ease .14s both}
 .idle-start{animation:heroIn .65s ease .2s both}
 @keyframes heroIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -435,7 +436,7 @@ body.acct-open{overflow:hidden}
 <section class="wrap hero" id="ask">
   <h1 class="brand-hero" aria-label="iSpry.ai">iSpry<span>.ai</span></h1>
   <p class="ask-line">Just ask<span>.</span></p>
-  <p class="hero-sub">Physician-reviewed Telehealth built for Tennessee</p>
+  <p class="hero-sub">Physician-reviewed <span class="hero-sub-accent">Telehealth</span> built for <span class="hero-sub-accent">Tennessee</span></p>
   <p class="lede">Talk or type. Spry takes a short history. A Tennessee physician decides.</p>
 
   <div class="idle-start" id="idleStart">
