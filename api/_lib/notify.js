@@ -43,15 +43,15 @@ export function patientPaymentCopy({ plan, amount, stage } = {}) {
         ? "iSpry payment received — visit"
         : "iSpry payment received";
   const what = kind === "membership"
-    ? "This confirms your iSpry membership payment of $100 a month. It renews until you cancel. You can cancel from the billing page linked in My care. There is no partial-month refund."
+    ? "This confirms your iSpry membership payment of $125 a month. It renews until you cancel. You can cancel from the billing page linked in My care. There is no partial-month refund."
     : authorized
-      ? "Your card is authorized for the $49 one-time visit. iSpry charges that amount only after your physician accepts the request. If the request is found ineligible before that charge, the authorization is released and you are not charged. Nothing renews."
+      ? "Your card is authorized for the $75 one-time visit. iSpry charges that amount only after your physician accepts the request. If the request is found ineligible before that charge, the authorization is released and you are not charged. Nothing renews."
       : kind === "visit"
-        ? "This confirms your one-time iSpry visit payment of $49. It does not renew."
+        ? "This confirms your one-time iSpry visit payment of $75. It does not renew."
         : "This confirms your iSpry payment.";
   const refundLine = kind === "visit"
-    ? "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit."
-    : "Finding one included visit ineligible does not refund this membership. A $49 one-time visit is a separate charge.";
+    ? "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $75 one-time visit."
+    : "Finding one included visit ineligible does not refund this membership. A $75 one-time visit is a separate charge.";
   const receipt = authorized
     ? (amount ? `Authorization amount: ${amount}. This is not a charge yet.` : "Stripe has the card authorization. This is not a charge yet.")
     : (amount ? `Amount on the Stripe receipt: ${amount}.` : "Stripe has the card receipt.");
@@ -107,14 +107,14 @@ export async function notifyPatientPayment({ to, plan, amount, stage, idempotenc
   }
 }
 
-/** Patient notice that a $49 visit fee was refunded. No symptoms, no names, no reason. */
+/** Patient notice that a $75 visit fee was refunded. No symptoms, no names, no reason. */
 export function patientRefundCopy() {
   const subject = "iSpry refund issued";
   const text = [
-    "Your iSpry visit fee refund was issued. Stripe will show it on the card that paid the $49 visit.",
+    "Your iSpry visit fee refund was issued. Stripe will show it on the card that paid the $75 visit.",
     "This email does not include your symptoms or why the visit was refunded.",
     "Pharmacy and lab charges are separate and are not part of this refund.",
-    "An included membership visit does not refund the $100 membership.",
+    "An included membership visit does not refund the $125 membership.",
     "Questions: call or text (731) 415-0724.",
     "iSpry is not for emergencies. Call 911, or call or text 988 if you are in crisis.",
   ].join("\n\n");
@@ -125,10 +125,10 @@ export function patientRefundCopy() {
 export function patientVoidCopy() {
   const subject = "iSpry visit authorization released";
   const text = [
-    "The $49 visit authorization was released. You were not charged.",
+    "The $75 visit authorization was released. You were not charged.",
     "If the request is found ineligible before that charge, the authorization is released and you are not charged.",
-    "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $49 one-time visit. This request was not charged.",
-    "An included membership visit does not refund the $100 membership.",
+    "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $75 one-time visit. This request was not charged.",
+    "An included membership visit does not refund the $125 membership.",
     "This email does not include your symptoms.",
     "Questions: call or text (731) 415-0724.",
     "iSpry is not for emergencies. Call 911, or call or text 988 if you are in crisis.",

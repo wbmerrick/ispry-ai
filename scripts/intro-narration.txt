@@ -17,7 +17,7 @@
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
 # On-screen type stays inside these facts: use the iSpry chat to create
-# a summary for the physician to review, $49 a visit or $100 a month for
+# a summary for the physician to review, $75 a visit or $125 a month for
 # up to 3 visits, your iSpry physician, 24 hours a day, seven days a
 # week, ispry.ai, in an emergency call 911.
 #
@@ -41,8 +41,8 @@ Use the iSpry chat to create a summary for your physician to review.
 
 [price]
 KICKER: Cash pay
-CAPTION: $49 a visit · or $100/month for up to 3 visits
-Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits.
+CAPTION: $75 a visit · or $125/month for up to 3 visits
+Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits.
 
 [doctor]
 KICKER: Your iSpry physician

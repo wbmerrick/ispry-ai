@@ -1,4 +1,4 @@
-// $49 visit Checkout with a manual capture (authorize, then capture).
+// $75 visit Checkout with a manual capture (authorize, then capture).
 // Membership stays on the Payment Link. The visit Payment Link remains
 // available only when STRIPE_VISIT_USE_PAYMENT_LINK is on.
 // Stripe calls use an Idempotency-Key derived from the request id.
@@ -9,7 +9,7 @@ import { normalizeEmail } from "./membership.js";
 import { supabaseConfig } from "../auth-config.js";
 import { alertRouteFailure } from "./alert.js";
 
-export const VISIT_PRICE_CENTS = 4900;
+export const VISIT_PRICE_CENTS = 7500;
 export const AUTH_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
 export const EXPIRY_ALERT_MS = 24 * 60 * 60 * 1000;
 export const VISIT_SITE = "https://ispry.ai";
@@ -70,7 +70,7 @@ export function visitCaptureFields(session, nowMs = Date.now()) {
 }
 
 /**
- * Form body for a $49 Checkout Session. Ignores any clinical field.
+ * Form body for a $75 Checkout Session. Ignores any clinical field.
  * Card only: manual capture is not supported on other payment methods.
  */
 export function buildVisitCheckoutBody({ requestId, email, patientId, priceId } = {}) {

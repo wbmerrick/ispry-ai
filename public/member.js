@@ -54,7 +54,7 @@
     p.className = "form-note";
     p.style.flexBasis = "100%";
     p.style.margin = "0";
-    p.textContent = "Full refund of the $49 visit fee if we find your request isn't right for Telehealth.";
+    p.textContent = "Full refund of the $75 visit fee if we find your request isn't right for Telehealth.";
     return p;
   }
 
@@ -76,7 +76,7 @@
     var when = prettyDate(m.date);
     if (m.status === "active") {
       status.textContent = "Active";
-      text("mMemSub", "$100 a month" + (when ? ". Renews " + when + "." : "."));
+      text("mMemSub", "$125 a month" + (when ? ". Renews " + when + "." : "."));
       if (portal) actions.appendChild(action("Manage billing", portal, true));
     } else if (m.status === "canceling") {
       status.textContent = "Ending";
@@ -85,24 +85,24 @@
     } else if (m.status === "past_due") {
       status.textContent = "Payment failed";
       status.classList.add("warn");
-      text("mMemSub", "Your last payment did not go through, so member visits aren't included. Update your card, pay $49 for a visit, or resubscribe.");
+      text("mMemSub", "Your last payment did not go through, so member visits aren't included. Update your card, pay $75 for a visit, or resubscribe.");
       if (portal) actions.appendChild(action("Update card", portal, false));
       var dueVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
-      actions.appendChild(action(dueVisit ? "Pay $49 for a visit" : "Start a $49 visit", dueVisit || "/?offer=visit#ask", true));
+      actions.appendChild(action(dueVisit ? "Pay $75 for a visit" : "Start a $75 visit", dueVisit || "/?offer=visit#ask", true));
       actions.appendChild(visitFeeNote());
-      if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
+      if (join) actions.appendChild(action("Resubscribe · $125/month", join, true));
     } else if (m.status === "inactive") {
       status.textContent = "Not active";
       status.classList.add("warn");
-      text("mMemSub", "Your membership isn't active. A visit is $49, or you can resubscribe for $100 a month.");
+      text("mMemSub", "Your membership isn't active. A visit is $75, or you can resubscribe for $125 a month.");
       var offVisit = httpsUrl(links.visit_url, STRIPE_HOSTS);
-      actions.appendChild(action(offVisit ? "Pay $49 for a visit" : "Start a $49 visit", offVisit || "/?offer=visit#ask", false));
+      actions.appendChild(action(offVisit ? "Pay $75 for a visit" : "Start a $75 visit", offVisit || "/?offer=visit#ask", false));
       actions.appendChild(visitFeeNote());
-      if (join) actions.appendChild(action("Resubscribe · $100/month", join, true));
+      if (join) actions.appendChild(action("Resubscribe · $125/month", join, true));
     } else if (m.status === "none") {
       status.textContent = "Not a member";
-      text("mMemSub", "No membership under this email. Visits are $49 each, or $100 a month covers up to 3 visits.");
-      if (join) actions.appendChild(action("Join for $100/month", join, false));
+      text("mMemSub", "No membership under this email. Visits are $75 each, or $125 a month covers up to 3 visits.");
+      if (join) actions.appendChild(action("Join for $125/month", join, false));
     } else {
       status.textContent = "Unavailable";
       text("mMemSub", "We couldn't check your membership just now. Your billing page has the current status.");
@@ -125,21 +125,21 @@
     box.textContent = "";
     var visit = links && httpsUrl(links.visit_url, STRIPE_HOSTS);
     var join = links && httpsUrl(links.join_url, STRIPE_HOSTS);
-    box.appendChild(action(visit ? "Pay $49 for a visit" : "Start a $49 visit", visit || "/?offer=visit#ask", false));
+    box.appendChild(action(visit ? "Pay $75 for a visit" : "Start a $75 visit", visit || "/?offer=visit#ask", false));
     box.appendChild(visitFeeNote());
-    if (join) box.appendChild(action("Resubscribe · $100/month", join, true));
+    if (join) box.appendChild(action("Resubscribe · $125/month", join, true));
     show($("mInactive"), true);
   }
 
   function paintVisits(v, m, links) {
     var member = typeof m.benefits === "boolean" ? m.benefits : (m.status === "active" || m.status === "canceling");
     if (v.used === null || v.used === undefined) {
-      text("mVisStatus", member ? "Up to " + v.cap : "$49 each");
+      text("mVisStatus", member ? "Up to " + v.cap : "$75 each");
       text("mVisSub", member
         ? "Membership covers up to " + v.cap + " visits a month, up to 3 problems per visit."
         : (links && links.visit_mode === "payment_link"
           ? "One problem per visit. It does not renew."
-          : "One problem per visit. Your card is authorized for $49, and iSpry charges it only after your physician accepts the request."));
+          : "One problem per visit. Your card is authorized for $75, and iSpry charges it only after your physician accepts the request."));
       return;
     }
     if (member) {
@@ -148,7 +148,7 @@
         (v.left === 0 ? " Call the practice line if you need another visit before next month." : ""));
     } else {
       text("mVisStatus", v.used + " booked");
-      text("mVisSub", "Visits are $49 each without a membership.");
+      text("mVisSub", "Visits are $75 each without a membership.");
     }
   }
 
@@ -231,8 +231,8 @@
       show($("mNoChart"), false);
       text("mReqIntro", "A new problem needs a new visit with Spry.");
       var inactive = data.membership.status === "past_due"
-        ? "Your last payment did not go through, so requests to your physician aren't included. Update your card, pay $49 for a visit, or resubscribe."
-        : "Your membership isn't active, so requests to your physician aren't included. Pay $49 for a visit, or resubscribe for $100 a month.";
+        ? "Your last payment did not go through, so requests to your physician aren't included. Update your card, pay $75 for a visit, or resubscribe."
+        : "Your membership isn't active, so requests to your physician aren't included. Pay $75 for a visit, or resubscribe for $125 a month.";
       if (question.reason === "closed") inactive += " The follow-up window for your last visit has closed.";
       paintInactive(inactive, data.links);
     }

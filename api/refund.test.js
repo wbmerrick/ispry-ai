@@ -28,7 +28,7 @@ function visitRow(extra = {}) {
     plan: "visit",
     source: "checkout",
     email: "patient@example.com",
-    amount_cents: 4900,
+    amount_cents: 7500,
     stripe_payment_intent_id: "pi_abc12345",
     decision: "",
     refund_status: "",
@@ -200,7 +200,7 @@ test("a Stripe failure is logged and emailed to the physician without PHI", asyn
 test("the patient refund email has no health information", () => {
   const copy = patientRefundCopy();
   assert.match(copy.subject, /refund issued/i);
-  assert.match(copy.text, /\$49/);
+  assert.match(copy.text, /\$75/);
   assert.match(copy.text, /does not include your symptoms/i);
   assert.doesNotMatch(`${copy.subject}\n${copy.text}`, PHI);
   assert.doesNotMatch(copy.text, /@/);
@@ -292,7 +292,7 @@ test("a paid visit record keeps the charge link and drops the condition", async 
   const out = await recordPaidVisit({
     id: "cs_test_abc12345",
     mode: "payment",
-    amount_total: 4900,
+    amount_total: 7500,
     payment_intent: "pi_abc12345",
     customer: "cus_abc12345",
     customer_details: { email: "Patient@Example.com" },
@@ -312,7 +312,7 @@ test("a paid visit record keeps the charge link and drops the condition", async 
   assert.doesNotMatch(body, /sinus|sore throat|semaglutide|metadata|description|condition/i);
   const parsed = JSON.parse(body);
   assert.equal(parsed.plan, "visit");
-  assert.equal(parsed.amount_cents, 4900);
+  assert.equal(parsed.amount_cents, 7500);
   assert.equal(parsed.email, "patient@example.com");
   assert.equal(parsed.stripe_payment_intent_id, "pi_abc12345");
   assert.equal(parsed.stripe_checkout_session_id, "cs_test_abc12345");
@@ -331,7 +331,20 @@ test("Stripe is called with the request idempotency key and not a second amount"
   assert.equal(calls[0].headers["Idempotency-Key"], key);
   assert.equal(calls[1].headers["Idempotency-Key"], key);
   const decoded = decodeURIComponent(calls[0].body);
-  assert.match(decoded, /amount=4900/);
+  assert.match(decoded, /amount=7500/);
+  const priorCalls = [];
+  await createStripeRefund({
+    paymentIntent: "pi_abc12345",
+    requestId: REQ,
+    idempotencyKey: key,
+    amountCents: 4900,
+    env,
+    fetchImpl: async (_url, init) => {
+      priorCalls.push(init);
+      return new Response(JSON.stringify({ id: "re_prior4900", status: "succeeded", charge: "ch_abc12345" }), { status: 200 });
+    },
+  });
+  assert.match(decodeURIComponent(priorCalls[0].body), /amount=4900/);
   assert.match(decoded, new RegExp(`metadata\\[ispry_request_id\\]=${REQ}`));
   assert.doesNotMatch(decoded, PHI);
   await assert.rejects(
@@ -343,8 +356,8 @@ test("Stripe is called with the request idempotency key and not a second amount"
 test("charge.refunded reconciliation ignores the condition and can send the refund email once", async () => {
   const match = matchRefundFromCharge({
     id: "ch_abc12345",
-    amount: 4900,
-    amount_refunded: 4900,
+    amount: 7500,
+    amount_refunded: 7500,
     refunded: true,
     payment_intent: "pi_abc12345",
     description: "sinus infection",
@@ -360,8 +373,8 @@ test("charge.refunded reconciliation ignores the condition and can send the refu
   const patients = [];
   const out = await reconcileRefundedCharge({
     id: "ch_abc12345",
-    amount: 4900,
-    amount_refunded: 4900,
+    amount: 7500,
+    amount_refunded: 7500,
     refunded: true,
     payment_intent: "pi_abc12345",
     description: "sinus infection",
@@ -377,7 +390,7 @@ test("charge.refunded reconciliation ignores the condition and can send the refu
           email: "patient@example.com",
           plan: "visit",
           source: "checkout",
-          amount_cents: 4900,
+          amount_cents: 7500,
           decision: "ineligible",
           refund_status: "pending",
           stripe_payment_intent_id: "pi_abc12345",
@@ -461,7 +474,7 @@ test("the physician list does not select or return the patient email", async () 
         id: REQ,
         plan: "visit",
         source: "checkout",
-        amount_cents: 4900,
+        amount_cents: 7500,
         email: "patient@example.com",
         decision: null,
         refund_status: "succeeded",

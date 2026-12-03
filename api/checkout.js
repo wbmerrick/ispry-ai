@@ -1,5 +1,5 @@
 // iSpry.ai — public membership checkout + self-service portal links (Stripe).
-// Stripe bills the $100/month membership. This route returns only public URLs;
+// Stripe bills the $125/month membership. This route returns only public URLs;
 // it never accepts patient data. STRIPE_CHECKOUT_URL / STRIPE_PORTAL_URL may
 // override the defaults but must stay on Stripe-hosted domains.
 
@@ -16,7 +16,7 @@ export function checkoutUrl() {
 export function portalUrl() {
   return safeStripeUrl(process.env.STRIPE_PORTAL_URL || "") || DEFAULT_PORTAL;
 }
-/** One-time $49 Payment Link. Used only when STRIPE_VISIT_USE_PAYMENT_LINK is on. */
+/** One-time $75 Payment Link. Used only when STRIPE_VISIT_USE_PAYMENT_LINK is on. */
 export function visitUrl(env = process.env) {
   return safeStripeUrl(env.STRIPE_VISIT_URL || "") || "";
 }
