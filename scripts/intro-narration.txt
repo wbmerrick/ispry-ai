@@ -1,4 +1,4 @@
-# iSpry television spot — 20 seconds or less, end card included. Aim near 15.
+# iSpry television spot. End card included. The read stays under 32 seconds.
 #
 # Spoken at Kokoro speed 1.0 (af_heart). Do not speed the voice up.
 # If the read runs long, cut words.
@@ -46,12 +46,10 @@ Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up 
 
 [doctor]
 KICKER: Your iSpry physician
-CAPTION: 24 hours a day, seven days a week
-# Spoken from a respelling so Kokoro says "eye spry", not "iss-pree".
-# "Your iSpry" is on the card. Speech drops the brand here so
-# "Skip the drive and the waiting room" still fits in 20 seconds.
-SAY: Your physician, 24 hours a day, seven days a week.
-Your physician, 24 hours a day, seven days a week.
+CAPTION: 24 hours a day, 7 days a week
+# "I Spry's" is spoken "eye sprize". SAY uses "I Spry" so it is "eye spry".
+SAY: I Spry unique chat intake allows your concerns to be addressed by a physician 24 hours a day, seven days a week. Each visit will be addressed within 24 hours of intake submission.
+iSpry's unique chat intake allows your concerns to be addressed by a physician 24 hours a day, 7 days a week. Each visit will be addressed within 24 hours of intake submission.
 
 [end]
 KICKER: ispry.ai

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the homepage television spot: one cut, 20 seconds or less.
+# Build the homepage television spot: one cut, under 32 seconds.
 #
 # What it makes
 #   public/media/how-ispry-works.mp4     1280x720, 30 fps, H.264, AAC, faststart, about 600–800 KB

@@ -9,7 +9,7 @@
  * Picture is authored at 1920x1080 and delivered at 1280x720, 30 fps, so
  * the homepage mp4 stays about 600–800 KB. Closed captions are the VTT
  * track only. The spoken read stays at Kokoro speed 1.0 and the whole
- * spot, end card included, is 20 seconds or less. Aim near 15.
+ * spot, end card included, stays under 32 seconds.
  *
  * Run via scripts/build-intro-video.sh
  */
@@ -38,7 +38,7 @@ const DELIVER_W = 1280;
 const DELIVER_H = 720;
 const MP4_MIN = 600 * 1024;
 const MP4_MAX = 800 * 1024;
-const MAX_SECONDS = 20;
+const MAX_SECONDS = 32;
 
 function contentType(file) {
   const ext = path.extname(file);
@@ -243,7 +243,7 @@ async function encodeVideo(frames, audio, outFile, { copyVideoFrom = "" } = {}) 
       "-maxrate", `${Math.round(videoKbps * 1.45)}k`,
       "-bufsize", `${videoKbps * 2}k`,
       "-pix_fmt", "yuv420p", "-r", String(FPS),
-      "-af", "alimiter=limit=0.76:level=false",
+      "-af", "alimiter=limit=0.60:level=false",
       "-c:a", "aac", "-b:a", "64k", "-ar", "48000", "-ac", "2",
       "-movflags", "+faststart",
       "-shortest",
