@@ -18,9 +18,9 @@ const CUSTOMER_RE = /^cus_[A-Za-z0-9]{1,200}$/;
 const SUB_RE = /^sub_[A-Za-z0-9]{1,200}$/;
 
 export const INACTIVE_MESSAGE =
-  "Your membership isn't active, so this isn't included. Pay $49 for a visit, or resubscribe for $100 a month.";
+  "Your membership isn't active, so this isn't included. Pay $75 for a visit, or resubscribe for $125 a month.";
 export const UNCONFIRMED_MESSAGE =
-  "We couldn't confirm an active membership, so this isn't included. Pay $49 for a visit, or resubscribe for $100 a month.";
+  "We couldn't confirm an active membership, so this isn't included. Pay $75 for a visit, or resubscribe for $125 a month.";
 
 export function normalizeEmail(raw) {
   const s = String(raw || "").trim().toLowerCase();

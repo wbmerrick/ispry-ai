@@ -18,18 +18,18 @@ test("the public membership button does not skip to Stripe", async () => {
 });
 
 test("patient payment email is a receipt with next steps and no symptoms", () => {
-  const visit = patientPaymentCopy({ plan: "visit", amount: "$49.00 USD" });
+  const visit = patientPaymentCopy({ plan: "visit", amount: "$75.00 USD" });
   assert.match(visit.subject, /visit/);
   assert.match(visit.text, /24\/7/);
   assert.doesNotMatch(visit.text, /6\s+pm/i);
   assert.match(visit.text, /https:\/\/ispry\.ai\/member\.html/);
   assert.match(visit.text, /good-faith-estimate\.html/);
-  assert.match(visit.text, /\$49\.00 USD/);
+  assert.match(visit.text, /\$75\.00 USD/);
   assert.match(visit.text, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
   assert.doesNotMatch(visit.text, /not stated in this email/i);
   assert.doesNotMatch(visit.text, /UTI|sore throat|semaglutide|diagnosis:/i);
-  const member = patientPaymentCopy({ plan: "membership", amount: "$100.00 USD" });
-  assert.match(member.text, /\$100 a month/);
+  const member = patientPaymentCopy({ plan: "membership", amount: "$125.00 USD" });
+  assert.match(member.text, /\$125 a month/);
   assert.match(member.text, /no partial-month refund/i);
   assert.match(member.text, /does not refund this membership/i);
   assert.doesNotMatch(member.text, /full refund of the iSpry visit fee/);
@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203e"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203e"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203e"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203e"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261203f"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261203f"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261203f"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261203f"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -89,7 +89,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   for (const line of [
     "iSpry.ai. Be seen NOW. Skip the drive and the waiting room.",
     "Use the iSpry chat to create a summary for your physician to review.",
-    "Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits.",
+    "Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits.",
     "Your physician, 24 hours a day, seven days a week.",
     "In an emergency, call 9 1 1.",
   ]) {
@@ -108,7 +108,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(vtt, /iSpry\.ai\./);
   assert.match(vtt, /Be seen NOW\./);
   assert.match(vtt, /Skip the drive and the waiting room\./);
-  assert.match(vtt, /Forty-nine dollars a visit, or a hundred-dollar monthly membership for up to three visits\./);
+  assert.match(vtt, /Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits\./);
   assert.match(vtt, /Use the iSpry chat to create a summary for your physician to review\./);
   assert.match(vtt, /24 hours a day, seven days a week/);
   assert.match(vtt, /In an emergency, call 9 1 1\./);
@@ -117,8 +117,8 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.match(stage, /\/media\/hero-1920\.jpg/);
   assert.match(stage, /#D7FF3F/);
   assert.match(stage, /Bricolage Grotesque/);
-  assert.match(stage, /\$49<\/span> a visit · or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
-  assert.match(stage, /or <span class="lime">\$100<\/span>\/month for up to 3 visits/);
+  assert.match(stage, /\$75<\/span> a visit · or <span class="lime">\$125<\/span>\/month for up to 3 visits/);
+  assert.match(stage, /or <span class="lime">\$125<\/span>\/month for up to 3 visits/);
   assert.match(stage, /Be seen <span class="lime">NOW<\/span>\./);
   assert.match(stage, /Skip the drive and the waiting room\./);
   assert.match(stage, /Use the <span class="lime">iSpry<\/span> chat/);
@@ -190,7 +190,7 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
     assert.match(html, /No controlled substances/);
     assert.match(html, /Notice of Privacy Practices/);
     assert.match(html, /Good Faith Estimate/);
-    assert.match(html, /\$49 visit or \$100\/month/);
+    assert.match(html, /\$75 visit or \$125\/month/);
   }
   assert.match(home, /not a live waiting room/);
   assert.match(care, /not a live waiting room/);
@@ -228,23 +228,23 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   }
   assert.match(visitCard, /A single problem/);
   assert.doesNotMatch(visitCard, /Up to 3 visits every month/);
-  assert.match(visitCard, /That refund is the \$49 one-time visit/);
-  assert.doesNotMatch(visitCard, /does not refund the \$100/);
-  assert.match(visitCard, /Full refund of the \$49 visit fee if we find your request isn't right for Telehealth/);
+  assert.match(visitCard, /That refund is the \$75 one-time visit/);
+  assert.doesNotMatch(visitCard, /does not refund the \$125/);
+  assert.match(visitCard, /Full refund of the \$75 visit fee if we find your request isn't right for Telehealth/);
   // Visit refund/auth copy appears once under the CTA — not stacked three times.
-  assert.equal(visitCard.split("Your card is authorized for $49").length - 1, 1);
+  assert.equal(visitCard.split("Your card is authorized for $75").length - 1, 1);
   assert.equal(visitCard.split("full refund of the iSpry visit fee as soon as the request is found ineligible").length - 1, 1);
   assert.match(memberCard, /Up to 3 visits every month/);
   assert.match(memberCard, /Up to 3 problems addressed per visit/);
   assert.match(memberCard, /adults physically in Tennessee at the time of the visit/);
   assert.doesNotMatch(memberCard, /Tennessee residents/);
-  assert.doesNotMatch(memberCard, /Your card is authorized for \$49/);
+  assert.doesNotMatch(memberCard, /Your card is authorized for \$75/);
   assert.match(memberCard, /Cancellation takes effect at the end of the billing month, with no partial-month refunds/);
-  assert.match(memberCard, /An included visit we find ineligible does not refund the \$100/);
-  assert.match(pricing, /The \$49 visit and the \$100 membership both include/);
+  assert.match(memberCard, /An included visit we find ineligible does not refund the \$125/);
+  assert.match(pricing, /The \$75 visit and the \$125 membership both include/);
   for (const item of shared) assert.match(pricing, new RegExp(item.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.match(home, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
-  assert.match(home, /included membership visit does not refund the \$100|An included visit we find ineligible does not refund the \$100/);
+  assert.match(home, /included membership visit does not refund the \$125|An included visit we find ineligible does not refund the \$125/);
   assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
   assert.match(home, /ask-line">Just ask/);
   assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">Physician-reviewed <span class="hero-sub-accent">Telehealth<\/span> built for <span class="hero-sub-accent">Tennessee<\/span><\/p>\s*<p class="lede">/);
@@ -253,13 +253,13 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.doesNotMatch(home, /class="fact-band"/);
   assert.doesNotMatch(home, /class="beats"/);
   assert.match(pricing, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
-  assert.match(pricing, /An included visit we find ineligible does not refund the \$100/);
-  const pricingVisit = pricing.slice(pricing.indexOf("$49 one-time visit"), pricing.indexOf("$100 a month membership"));
-  const pricingMember = pricing.slice(pricing.indexOf("$100 a month membership"));
-  assert.match(pricingVisit, /That refund is the \$49 one-time visit/);
-  assert.doesNotMatch(pricingVisit, /does not refund the \$100/);
-  assert.match(pricingVisit, /Full refund of the \$49 visit fee if we find your request isn't right for Telehealth/);
-  assert.doesNotMatch(pricingMember, /Your card is authorized for \$49/);
+  assert.match(pricing, /An included visit we find ineligible does not refund the \$125/);
+  const pricingVisit = pricing.slice(pricing.indexOf("$75 one-time visit"), pricing.indexOf("$125 a month membership"));
+  const pricingMember = pricing.slice(pricing.indexOf("$125 a month membership"));
+  assert.match(pricingVisit, /That refund is the \$75 one-time visit/);
+  assert.doesNotMatch(pricingVisit, /does not refund the \$125/);
+  assert.match(pricingVisit, /Full refund of the \$75 visit fee if we find your request isn't right for Telehealth/);
+  assert.doesNotMatch(pricingMember, /Your card is authorized for \$75/);
   assert.match(pricingMember, /Cancellation takes effect at the end of the billing month, with no partial-month refunds/);
   assert.doesNotMatch(home, /not published here yet/);
   assert.doesNotMatch(pricing, /not published/);
@@ -267,8 +267,8 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   const estimate = await readFile(path.join(publicDir, "good-faith-estimate.html"), "utf8");
   for (const html of [home, faq, pricing, estimate]) {
     assert.match(html, /full refund of the iSpry visit fee as soon as the request is found ineligible/);
-    assert.match(html, /That refund is the \$49 one-time visit/);
-    assert.match(html, /does not refund the \$100/);
+    assert.match(html, /That refund is the \$75 one-time visit/);
+    assert.match(html, /does not refund the \$125/);
     assert.match(html, /priced and paid at whichever pharmacy you choose/);
   }
   const files = (await readdir(publicDir)).filter((name) => name.endsWith(".html"));

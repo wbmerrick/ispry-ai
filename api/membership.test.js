@@ -258,7 +258,7 @@ test("member requests and included visits are refused when membership is not act
     });
     assert.equal(post.status, 402);
     assert.equal(post.body.code, "membership_inactive");
-    assert.match(post.body.error, /\$49/);
+    assert.match(post.body.error, /\$75/);
     assert.match(post.body.error, /resubscribe/i);
 
     const book = await call(handoffHandler, {

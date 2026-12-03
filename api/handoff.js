@@ -362,7 +362,7 @@ export default async function handler(req, res) {
     const payNext = after === "book"
       ? "\nIncluded member visit. The server confirmed an active or trialing membership before filing this. No new charge. Physician review next."
       : plan === "visit"
-      ? "\nNext step for patient: Stripe authorizes $49 (not a membership). The card is charged only after the physician accepts the request. A visit AUTHORIZED task appears when the card is authorized, then physician review. The patient may upgrade to membership later."
+      ? "\nNext step for patient: Stripe authorizes $75 (not a membership). The card is charged only after the physician accepts the request. A visit AUTHORIZED task appears when the card is authorized, then physician review. The patient may upgrade to membership later."
       : "\nNext step for patient: Stripe membership payment (a \"membership ACTIVE\" task will appear here when paid), then physician review.";
     const problemLine = (summary.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?Problem:\s*(?:\*\*|__)?\s*(.+)$/mi) || [])[1] || "";
     const problem = clean(problemLine.replace(/[*_`]/g, ""), 90).replace(/\s*\.$/, "");
@@ -422,7 +422,7 @@ export default async function handler(req, res) {
       (reviewLine ? `<div>${esc(reviewLine)}</div>` : "") +
       (after === "pay"
         ? (plan === "visit"
-          ? `<div>Next step for patient: Stripe <b>authorizes $49</b> (not a membership). The card is charged only after the physician accepts the request. A <b>visit AUTHORIZED</b> task appears on this patient when the card is authorized, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
+          ? `<div>Next step for patient: Stripe <b>authorizes $75</b> (not a membership). The card is charged only after the physician accepts the request. A <b>visit AUTHORIZED</b> task appears on this patient when the card is authorized, then physician review / Rx when appropriate. The patient may upgrade to membership later.</div>`
           : `<div>Next step for patient: Stripe membership payment — a <b>membership ACTIVE</b> task will appear on this patient when paid — then physician review / Rx when appropriate.</div>`)
         : `<div>Included member visit. The server confirmed an active or trialing membership before filing this. <b>No new charge.</b> Physician review next.</div>`) +
       `<div>${esc(metaLine)}</div>` +
@@ -512,7 +512,7 @@ export default async function handler(req, res) {
     // in this email, since the email provider is not covered by a BAA.
     let checkout = null;
     let visitCheckout = null;
-    let visitStep = "Stripe authorizes the $49 visit. The card is charged only after you accept the request";
+    let visitStep = "Stripe authorizes the $75 visit. The card is charged only after you accept the request";
     if (after === "pay" && plan === "visit") {
       // Includes the case with no Stripe secret: openVisitCheckout falls back to STRIPE_VISIT_URL.
       const opened = await openVisitCheckout({
@@ -523,10 +523,10 @@ export default async function handler(req, res) {
       });
       if (opened.url) {
         checkout = opened.url;
-        if (opened.mode === "payment_link") visitStep = "Stripe one-time visit payment ($49, charged at checkout)";
+        if (opened.mode === "payment_link") visitStep = "Stripe one-time visit payment ($75, charged at checkout)";
       } else {
         visitCheckout = "payment_link_missing";
-        visitStep = "the $49 visit checkout did not open; the office collects the fee";
+        visitStep = "the $75 visit checkout did not open; the office collects the fee";
       }
     } else if (after === "pay") {
       const base = checkoutUrl();
