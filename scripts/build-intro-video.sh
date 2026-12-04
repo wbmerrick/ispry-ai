@@ -14,8 +14,8 @@
 #
 # Picture
 #   Playwright drives system Chrome against a local static server of public/.
-#   The backdrop is the homepage dusk hero (public/media/hero-1920.jpg) with
-#   the site's ink wash. Supers are kinetic type in the site fonts and colors,
+#   The backdrop is the homepage clinic hero (public/media/hero-1920.jpg) with
+#   the soft paper wash. Supers are kinetic type in the site fonts and colors,
 #   one card per beat. Closed captions stay in the VTT track.
 #   Production ispry.ai, Supabase, Akute, and Stripe are not called.
 #

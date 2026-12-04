@@ -2,8 +2,8 @@
 /**
  * Cut the homepage television spot.
  *
- * Serves public/ on 127.0.0.1. The picture is the homepage dusk hero
- * (public/media/hero-1920.jpg) with the site's ink wash, type, and one
+ * Serves public/ on 127.0.0.1. The picture is the homepage clinic hero
+ * (public/media/hero-1920.jpg) with the soft paper wash, type, and one
  * card per beat. No account is created and no clinical page is captured.
  *
  * Picture is authored at 1920x1080 and delivered at 1280x720, 30 fps, so
@@ -139,7 +139,7 @@ async function renderFrames(origin, manifest) {
     viewport: { width: OUT_W, height: OUT_H },
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
-    colorScheme: "dark",
+    colorScheme: "light",
   });
   const page = await context.newPage();
   page.on("pageerror", (err) => console.error("pageerror", err.message));
@@ -319,7 +319,7 @@ async function posterAndSheet(mp4) {
     await run("ffmpeg", [
       "-y", "-ss", t.toFixed(3), "-i", mp4,
       "-frames:v", "1",
-      "-vf", `scale=320:180,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile=${stamp}:fontsize=14:fontcolor=0x07080C:box=1:boxcolor=0xD7FF3F@0.92:boxborderw=4:x=8:y=8`,
+      "-vf", `scale=320:180,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile=${stamp}:fontsize=14:fontcolor=0xFFFFFF:box=1:boxcolor=0x217A61@0.92:boxborderw=4:x=8:y=8`,
       path.join(sheetDir, `f${String(i).padStart(2, "0")}.png`),
     ]);
   }
