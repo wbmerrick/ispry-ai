@@ -12,8 +12,8 @@
 # "I Spry dot AI." — one phrase, "eye spry dot A-I", with no pause
 # between the letters. The caption stays "ispry.ai".
 #
-# Picture: the homepage dusk hero (public/media/hero-1920.jpg) with the
-# same ink wash, site type, and a clean card per beat. No physician name,
+# Picture: the homepage clinic hero (public/media/hero-1920.jpg) with the
+# soft paper wash, site type, and a clean card per beat. No physician name,
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
 # On-screen type stays inside these facts: the AI intake chat saves the
