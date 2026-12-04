@@ -14,7 +14,7 @@ test("the homepage hero image is self-hosted and under the mobile size budget", 
   for (const width of widths) {
     for (const type of types) {
       const file = `hero-${width}.${type}`;
-      assert.match(html, new RegExp(`/media/${file.replace(".", "\\.")}`), file);
+      assert.match(html, new RegExp(`/media/${file.replace(".", "\\.")}\\?v=20261204c`), file);
       const info = await stat(path.join(publicDir, "media", file));
       assert.ok(info.size > 1024, `${file} looks empty`);
       if (width === 768) {

@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261204b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261204b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261204b"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261204b"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261204c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261204c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261204c"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261204c"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -255,7 +255,10 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
   assert.match(home, /ask-line">Just ask/);
   assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">Physician-reviewed <span class="hero-sub-accent">Telehealth<\/span> built for <span class="hero-sub-accent">Tennessee<\/span><\/p>\s*<p class="lede">/);
-  assert.match(home, /\.hero-sub-accent\{color:#7BC4A8\}/);
+  assert.match(home, /--acc-hero-mint:#7BC4A8/);
+  assert.match(home, /\.hero-sub-accent\{color:var\(--acc-hero-mint\)\}/);
+  assert.match(home, /id="sendIdleLabel">Ask Spry</);
+  assert.doesNotMatch(home, /Create free account &amp; ask Spry/);
   assert.match(home, /id="starters"/);
   assert.doesNotMatch(home, /class="fact-band"/);
   assert.doesNotMatch(home, /class="beats"/);

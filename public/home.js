@@ -185,7 +185,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       if (openBtn) openBtn.style.display = "";
       setHint(hintForAccount(null));
       var idleLabelOff = document.getElementById("sendIdleLabel");
-      if (idleLabelOff) idleLabelOff.textContent = "Create free account & ask Spry";
+      if (idleLabelOff) idleLabelOff.textContent = "Ask Spry";
     }
   }
   var acctOpenBtn = document.getElementById("acctOpenBtn");
@@ -1631,6 +1631,19 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   if (window.IspryAccount) {
     try { window.IspryAccount.setPendingPathway(null); } catch (e) {}
   }
+
+  // Header: dark glass over hero, light sticky bar after scroll
+  (function(){
+    var header = document.querySelector("header.top");
+    if (!header) return;
+    var threshold = 24;
+    function syncHeader(){
+      if (window.scrollY > threshold) header.classList.add("is-scrolled");
+      else header.classList.remove("is-scrolled");
+    }
+    syncHeader();
+    window.addEventListener("scroll", syncHeader, { passive: true });
+  })();
 
   // Section reveal on scroll (skipped when reduced motion)
   (function(){

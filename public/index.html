@@ -26,7 +26,7 @@
 <meta name="twitter:description" content="Spry takes a short history. A Tennessee-licensed physician reviews every plan. $75 visit or $125/month membership.">
 <meta name="twitter:image" content="https://ispry.ai/og.png">
 <script defer src="/_vercel/insights/script.js"></script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23217A61'/%3E%3Cpath d='M16 6v5M16 21v5M6 16h5M21 16h5M9 9l3 3M20 20l3 3M9 23l3-3M20 12l3-3' stroke='%23FFFFFF' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23217A61'/%3E%3Cpath d='M16 7v18M7 16h18' stroke='%23FFFFFF' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/ibm-plex-sans-400-500-600-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/bricolage-grotesque-500-700-800-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,6 +37,7 @@
   --line:#D5E0DA;--line2:#B9C9C0;
   --tx:#14241E;--tx2:#3A4F46;--mut:#4E6359;--mut2:#5A6E64;
   --acc:#217A61;--acc-deep:#1A6550;--acc-dim:rgba(33,122,97,.12);
+  --acc-hero-mint:#7BC4A8;
   --ink:#FFFFFF;--on-acc:#FFFFFF;
   --red:#C9443A;--red2:#A8332B;
   --disp:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;
@@ -49,13 +50,13 @@
 html{scroll-behavior:smooth;scroll-padding-top:96px}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
 
-/* Hero photograph — dusk room with ink wash, fading into clinic paper below */
+/* Hero photograph — bright clinic lounge with soft ink wash into paper */
 .hero-stage{position:relative;isolation:isolate}
-.hero-bg{position:absolute;z-index:0;left:0;right:0;top:-240px;bottom:0;pointer-events:none;overflow:hidden;background:#07080C}
-.hero-bg picture,.hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%}
+.hero-bg{position:absolute;z-index:0;left:0;right:0;top:-240px;bottom:0;pointer-events:none;overflow:hidden;background:#1A2A24}
+.hero-bg picture,.hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%}
 .hero-bg::after{content:"";position:absolute;inset:0;background:
-  radial-gradient(ellipse 58% 50% at 50% 42%, rgba(7,8,12,.78) 0%, rgba(7,8,12,.55) 48%, rgba(7,8,12,.12) 74%, rgba(7,8,12,0) 84%),
-  linear-gradient(180deg, rgba(7,8,12,.62) 0%, rgba(7,8,12,.28) 16%, rgba(7,8,12,.22) 40%, rgba(7,8,12,.4) 68%, rgba(7,8,12,.78) 88%, #F5F8F6 100%)}
+  radial-gradient(ellipse 58% 50% at 50% 40%, rgba(14,24,20,.62) 0%, rgba(14,24,20,.38) 48%, rgba(14,24,20,.1) 74%, rgba(14,24,20,0) 86%),
+  linear-gradient(180deg, rgba(14,24,20,.48) 0%, rgba(14,24,20,.22) 18%, rgba(14,24,20,.16) 42%, rgba(14,24,20,.28) 68%, rgba(245,248,246,.55) 88%, #F5F8F6 100%)}
 .hero{position:relative;z-index:1}
 a{color:inherit}
 img{max-width:100%;display:block}
@@ -73,37 +74,57 @@ button:disabled{opacity:.5;cursor:not-allowed}
 ::selection{background:rgba(33,122,97,.28);color:var(--tx)}
 textarea{caret-color:var(--acc)}
 
-/* header — frosted clinic bar */
-header.top{position:sticky;top:0;z-index:20;background:rgba(245,248,246,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(20,36,30,.08)}
-.trustbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-end;margin:0;padding:6px 0 0;font:14px/1.4 var(--sans);color:var(--mut);letter-spacing:.01em}
-.trustbar a{color:var(--acc-deep);font-weight:600;text-decoration:none}
+/* header — dark glass over hero, light frosted bar after scroll */
+header.top{position:sticky;top:0;z-index:20;background:rgba(12,22,18,.26);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.12);transition:background .28s ease,border-color .28s ease,box-shadow .28s ease}
+header.top .trustbar{color:rgba(244,242,235,.72)}
+header.top .trustbar a{color:var(--acc-hero-mint)}
+header.top .logo-word{color:#F4F2EB}
+header.top .logo-word span{color:var(--acc-hero-mint)}
+header.top .nav-links a{color:rgba(244,242,235,.88)}
+header.top .nav-links a:hover{color:#fff}
+header.top .btn-ghost{color:#F4F2EB;border-color:rgba(244,242,235,.35)}
+header.top .btn-ghost:hover{background:rgba(255,255,255,.1);color:#fff;filter:none;box-shadow:none}
+header.top .nav-toggle{color:#F4F2EB;border-color:rgba(244,242,235,.35)}
+header.top .nav-toggle:hover{background:rgba(255,255,255,.1)}
+header.top.is-scrolled{background:rgba(245,248,246,.9);border-bottom:1px solid rgba(20,36,30,.08);box-shadow:0 8px 24px rgba(20,36,30,.05)}
+header.top.is-scrolled .trustbar{color:var(--mut)}
+header.top.is-scrolled .trustbar a{color:var(--acc-deep)}
+header.top.is-scrolled .logo-word{color:var(--tx)}
+header.top.is-scrolled .logo-word span{color:var(--acc)}
+header.top.is-scrolled .nav-links a{color:var(--tx2)}
+header.top.is-scrolled .nav-links a:hover{color:var(--acc-deep)}
+header.top.is-scrolled .btn-ghost{color:var(--tx);border-color:var(--line2)}
+header.top.is-scrolled .btn-ghost:hover{background:var(--s2);color:var(--tx)}
+header.top.is-scrolled .nav-toggle{color:var(--tx);border-color:var(--line2)}
+header.top.is-scrolled .nav-toggle:hover{background:var(--s2)}
+.trustbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-end;margin:0;padding:6px 0 0;font:14px/1.4 var(--sans);letter-spacing:.01em}
+.trustbar a{font-weight:600;text-decoration:none}
 .trustbar a:hover{text-decoration:underline}
 .nav{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px;position:relative}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none}
-.logo-mark{width:34px;height:34px;border-radius:11px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center}
-.logo-word{font:800 24px var(--disp);letter-spacing:-.02em;color:var(--tx)}
-.logo-word span{color:var(--acc)}
+.logo-mark{width:34px;height:34px;border-radius:11px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;animation:markSettle .55s ease both}
+.logo-word{font:800 24px var(--disp);letter-spacing:-.02em}
 .nav-actions{display:flex;align-items:center;gap:10px}
 .nav-links{display:flex;gap:28px;font-size:15px}
-.nav-links a{color:var(--tx2);text-decoration:none}
-.nav-links a:hover{color:var(--acc-deep)}
-.nav-toggle{display:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line2);background:transparent;color:var(--tx);align-items:center;justify-content:center;padding:0;cursor:pointer}
-.nav-toggle:hover{background:var(--s2)}
+.nav-links a{text-decoration:none}
+.nav-toggle{display:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line2);background:transparent;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:absolute;left:-9999px;top:10px;z-index:1000;background:var(--acc);color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;text-decoration:none}
 .skip:focus{left:10px;outline:2px solid var(--tx);outline-offset:2px}
 
-/* hero — brand first on dusk photograph */
+/* hero — brand first on bright clinic photograph */
 .hero{min-height:calc(100svh - 96px);padding:clamp(28px,5vh,56px) 0 clamp(32px,5vh,56px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-h1.brand-hero{margin:0;font:800 clamp(56px,12vw,140px)/.88 var(--disp);letter-spacing:-.05em;color:#F4F2EB;text-shadow:0 2px 24px rgba(0,0,0,.55);animation:heroIn .65s ease both}
-h1.brand-hero span{color:#7BC4A8}
+h1.brand-hero{margin:0;font:800 clamp(56px,12vw,140px)/.88 var(--disp);letter-spacing:-.05em;color:#F4F2EB;text-shadow:0 2px 24px rgba(0,0,0,.45);animation:heroIn .65s ease both}
+h1.brand-hero span{color:var(--acc-hero-mint)}
 .ask-line{margin:14px 0 0;font:700 clamp(28px,5vw,48px)/1.05 var(--disp);letter-spacing:-.03em;color:#F4F2EB;animation:heroIn .65s ease .08s both}
-.ask-line span{color:#7BC4A8}
-.hero-sub{margin:14px auto 0;max-width:40rem;min-height:1.35em;font:600 clamp(17px,2.15vw,23px)/1.35 var(--sans);letter-spacing:-.02em;color:#F4F2EB;text-shadow:0 1px 16px rgba(0,0,0,.55);white-space:nowrap;animation:heroIn .65s ease .11s both}
-.hero-sub-accent{color:#7BC4A8}
-.lede{margin:14px auto 22px;max-width:560px;font-size:clamp(16px,1.8vw,19px);color:#B8BFCF;line-height:1.45;animation:heroIn .65s ease .14s both}
+.ask-line span{color:var(--acc-hero-mint);display:inline-block;animation:periodSettle .6s ease .22s both}
+.hero-sub{margin:14px auto 0;max-width:40rem;min-height:1.35em;font:600 clamp(17px,2.15vw,23px)/1.35 var(--sans);letter-spacing:-.02em;color:#F4F2EB;text-shadow:0 1px 16px rgba(0,0,0,.45);white-space:nowrap;animation:heroIn .65s ease .11s both}
+.hero-sub-accent{color:var(--acc-hero-mint)}
+.lede{margin:14px auto 22px;max-width:560px;font-size:clamp(16px,1.8vw,19px);color:#EEF1F6;line-height:1.45;text-shadow:0 1px 14px rgba(0,0,0,.4);animation:heroIn .65s ease .14s both}
 .idle-start{animation:heroIn .65s ease .2s both}
 @keyframes heroIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes markSettle{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes periodSettle{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(33,122,97,.45)}70%{box-shadow:0 0 0 12px rgba(33,122,97,0)}100%{box-shadow:0 0 0 0 rgba(33,122,97,0)}}
 
 .intro-video{margin:0 auto 48px;width:100%;max-width:720px;text-align:left}
@@ -126,8 +147,8 @@ h1.brand-hero span{color:#7BC4A8}
 .composer textarea::placeholder{color:var(--mut2)}
 .comp-row{display:flex;align-items:center;gap:10px}
 .comp-note{display:flex;align-items:center;gap:8px;flex:1;font:14px/1.4 var(--sans);color:var(--mut2)}
-.idle-composer{width:100%;max-width:920px;text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:20px 18px 14px 24px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s,box-shadow .15s;box-shadow:var(--shadow)}
-.idle-composer:focus-within{border-color:var(--acc);box-shadow:0 18px 48px rgba(33,122,97,.14)}
+.idle-composer{width:100%;max-width:920px;text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:20px 18px 14px 24px;display:flex;flex-direction:column;gap:12px;transition:border-color .22s ease,box-shadow .25s ease,transform .25s ease;box-shadow:var(--shadow)}
+.idle-composer:focus-within{border-color:var(--acc);box-shadow:0 20px 52px rgba(33,122,97,.16);transform:translateY(-2px)}
 .idle-composer .composer{gap:12px}
 .intake-hint{margin:0;padding:0 8px 2px 0;font:15px/1.45 var(--sans);color:var(--mut2);min-height:22px}
 .intake-hint.err{color:var(--red2)}
@@ -292,15 +313,15 @@ section.alt{background:linear-gradient(180deg, rgba(234,243,239,.9) 0%, rgba(245
 .charge-two p{margin:0;max-width:68ch;color:var(--tx2);font-size:16px;line-height:1.5}
 .charge-two a{color:var(--acc-deep)}
 
-footer{background:#14241E;border-top:1px solid #1E342B;padding:48px 0 56px;color:#D7E4DE}
+footer{background:#2C3F37;border-top:1px solid #3A5248;padding:48px 0 56px;color:#D7E4DE}
 footer .logo-word{color:#F5F8F6}
-footer .logo-word span{color:#7BC4A8}
-footer .logo-mark{background:#217A61;color:#fff}
-.safety{display:flex;gap:12px;align-items:flex-start;padding:18px 22px;border-radius:16px;border:1px solid #7A3A35;background:#2A1614;color:#F5DCD8;font-size:15px}
+footer .logo-word span{color:var(--acc-hero-mint)}
+footer .logo-mark{background:var(--acc);color:#fff}
+.safety{display:flex;gap:12px;align-items:flex-start;padding:18px 22px;border-radius:16px;border:1px solid #8A4A44;background:#3A2422;color:#F5DCD8;font-size:15px}
 .foot-links{display:flex;flex-wrap:wrap;gap:12px 22px;margin-top:22px}
 .foot-links a{color:#B7C9C0;text-decoration:none;font-size:15px}
-.foot-links a:hover{color:#fff}
-.foot-row{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:28px;flex-wrap:wrap;color:#8FA399;font-size:14px}
+.foot-links a:hover{color:#F5F8F6}
+.foot-row{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:28px;flex-wrap:wrap;color:#9BB0A6;font-size:14px}
 
 .welcome{display:none;background:var(--acc);color:#fff;text-align:center;padding:14px 20px;font-weight:600}
 .welcome.on{display:block}
@@ -348,6 +369,8 @@ body.acct-open{overflow:hidden}
   .nav-links{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;flex-direction:column;gap:0;padding:8px 16px 16px;background:rgba(245,248,246,.98);border-bottom:1px solid var(--line)}
   .nav-links.open{display:flex}
   .nav-links a{padding:14px 8px;font-size:17px;border-top:1px solid var(--line)}
+  header.top .nav-links a,header.top.is-scrolled .nav-links a{color:var(--tx2)}
+  header.top .nav-links a:hover,header.top.is-scrolled .nav-links a:hover{color:var(--acc-deep)}
   .steps{grid-template-columns:1fr 1fr;gap:28px}
   .price-wrap,.doc,.limits{grid-template-columns:1fr}
   .head-row{flex-direction:column;align-items:flex-start;gap:16px}
@@ -380,8 +403,8 @@ body.acct-open{overflow:hidden}
 @media (max-width:700px){
   .hero{justify-content:flex-start;min-height:0;padding-top:28px}
   .hero-bg::after{background:
-    radial-gradient(ellipse 92% 20% at 50% 37%, rgba(7,8,12,.42) 0%, rgba(7,8,12,0) 72%),
-    linear-gradient(180deg, rgba(7,8,12,.66) 0%, rgba(7,8,12,.4) 14%, rgba(7,8,12,.56) 30%, rgba(7,8,12,.52) 44%, rgba(7,8,12,.3) 62%, rgba(7,8,12,.24) 78%, rgba(7,8,12,.55) 90%, #F5F8F6 100%)}
+    radial-gradient(ellipse 92% 22% at 50% 36%, rgba(14,24,20,.4) 0%, rgba(14,24,20,0) 72%),
+    linear-gradient(180deg, rgba(14,24,20,.52) 0%, rgba(14,24,20,.28) 14%, rgba(14,24,20,.36) 30%, rgba(14,24,20,.3) 44%, rgba(14,24,20,.18) 62%, rgba(245,248,246,.4) 82%, #F5F8F6 100%)}
 }
 @media (max-width:480px){
   .hero-sub{white-space:normal;max-width:22em;min-height:2.7em;text-wrap:balance}
@@ -394,7 +417,8 @@ body.acct-open{overflow:hidden}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;scroll-behavior:auto!important;transition:none!important}
-  .brand-hero,.ask-line,.hero-sub,.lede,.idle-start,.reveal{opacity:1;transform:none;animation:none!important}
+  .brand-hero,.ask-line,.ask-line span,.logo-mark,.hero-sub,.lede,.idle-start,.reveal{opacity:1;transform:none;animation:none!important}
+  .idle-composer:focus-within{transform:none}
 }
 </style>
 </head>
@@ -414,7 +438,7 @@ body.acct-open{overflow:hidden}
     </p>
     <div class="nav">
     <a class="logo" href="#top" aria-label="iSpry.ai home">
-      <span class="logo-mark"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
+      <span class="logo-mark"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M12 5v14M5 12h14"></path></svg></span>
       <span class="logo-word">iSpry<span>.ai</span></span>
     </a>
     <nav class="nav-links" id="site-nav" aria-label="Main">
@@ -439,9 +463,9 @@ body.acct-open{overflow:hidden}
 <div class="hero-stage">
 <div class="hero-bg" aria-hidden="true">
   <picture>
-    <source type="image/avif" srcset="/media/hero-768.avif 768w, /media/hero-1280.avif 1280w, /media/hero-1920.avif 1920w" sizes="100vw">
-    <source type="image/webp" srcset="/media/hero-768.webp 768w, /media/hero-1280.webp 1280w, /media/hero-1920.webp 1920w" sizes="100vw">
-    <img src="/media/hero-1280.jpg" alt="" width="1920" height="1080" srcset="/media/hero-768.jpg 768w, /media/hero-1280.jpg 1280w, /media/hero-1920.jpg 1920w" sizes="100vw">
+    <source type="image/avif" srcset="/media/hero-768.avif?v=20261204c 768w, /media/hero-1280.avif?v=20261204c 1280w, /media/hero-1920.avif?v=20261204c 1920w" sizes="100vw">
+    <source type="image/webp" srcset="/media/hero-768.webp?v=20261204c 768w, /media/hero-1280.webp?v=20261204c 1280w, /media/hero-1920.webp?v=20261204c 1920w" sizes="100vw">
+    <img src="/media/hero-1280.jpg?v=20261204c" alt="" width="1920" height="1080" srcset="/media/hero-768.jpg?v=20261204c 768w, /media/hero-1280.jpg?v=20261204c 1280w, /media/hero-1920.jpg?v=20261204c 1920w" sizes="100vw">
   </picture>
 </div>
 <section class="wrap hero" id="ask">
@@ -465,7 +489,7 @@ body.acct-open{overflow:hidden}
             <svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
             <span class="talk-label">Talk</span>
           </button>
-          <button class="btn" type="submit" id="sendIdle"><span id="sendIdleLabel">Create free account &amp; ask Spry</span>
+          <button class="btn" type="submit" id="sendIdle"><span id="sendIdleLabel">Ask Spry</span>
             <svg class="ic" width="18" height="18" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </button>
         </div>
@@ -476,7 +500,7 @@ body.acct-open{overflow:hidden}
   <div class="chat-shell" id="chatShell">
     <div class="thread" id="thread">
       <div class="thread-head">
-        <div class="who mono"><svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg>Spry | AI intake</div>
+        <div class="who mono"><svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Spry | AI intake</div>
         <button class="btn btn-ghost" type="button" id="reset" style="min-height:40px;padding:0 16px;font-size:14px">Start over</button>
       </div>
       <div class="msgs" id="msgs" role="log" aria-live="off" aria-label="Conversation with Spry"></div>
@@ -524,7 +548,7 @@ body.acct-open{overflow:hidden}
       <button class="chip" type="button" data-topic="refill" data-q="Refill a medication.">Medication refill</button>
     </div>
     <aside class="doc-strip" aria-label="About the practice">
-      <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
+      <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></span>
       <p><strong>Your iSpry physician</strong><br>A Tennessee-licensed physician (DO) reviews every case 24/7. <a href="/about.html">About</a> · $75 visit or $125/month</p>
     </aside>
   </div>
@@ -544,11 +568,11 @@ body.acct-open{overflow:hidden}
         preload="none"
         width="960"
         height="540"
-        poster="/media/how-ispry-works-poster.webp?v=20261204b"
+        poster="/media/how-ispry-works-poster.webp?v=20261204c"
         aria-label="How iSpry works — 37.97-second television spot">
-        <source src="/media/how-ispry-works.webm?v=20261204b" type="video/webm">
-        <source src="/media/how-ispry-works.mp4?v=20261204b" type="video/mp4">
-        <track kind="captions" src="/media/how-ispry-works.vtt?v=20261204b" srclang="en" label="English" default>
+        <source src="/media/how-ispry-works.webm?v=20261204c" type="video/webm">
+        <source src="/media/how-ispry-works.mp4?v=20261204c" type="video/mp4">
+        <track kind="captions" src="/media/how-ispry-works.vtt?v=20261204c" srclang="en" label="English" default>
       </video>
       <figcaption>37.97-second spot · doctor-reviewed 24/7</figcaption>
       <details class="transcript">
@@ -716,7 +740,7 @@ body.acct-open{overflow:hidden}
     </div>
     <div class="doc-card">
       <div class="doc-id">
-        <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
+        <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></span>
         <div style="display:flex;flex-direction:column;gap:6px">
           <span class="doc-name">Your iSpry physician</span>
           <span style="color:var(--mut)">Tennessee-licensed physician (DO)</span>
@@ -765,5 +789,5 @@ body.acct-open{overflow:hidden}
 <script src="/vendor/supabase.min.js?v=20261126"></script>
 <script src="/intake-ui.js?v=20261201d"></script>
 <script src="/account.js?v=20261201c"></script>
-<script src="/home.js?v=20261203g"></script>
+<script src="/home.js?v=20261204c"></script>
 </body></html>
