@@ -1,15 +1,16 @@
 ---
 name: iSpry.ai
-description: Calm clinic telehealth — soft sage on clinical paper, Bricolage display, white intake composer
+description: Stark titanium telehealth — lunar paper, near-black ink, Tesla red accent, Bricolage display
 colors:
-  paper: "#F5F8F6"
+  paper: "#F4F4F2"
   surface: "#FFFFFF"
-  surface-soft: "#F0F5F2"
-  line: "#D5E0DA"
-  text: "#14241E"
-  text-muted: "#5E7368"
-  accent: "#217A61"
-  accent-deep: "#1A6550"
+  surface-soft: "#EFEFEF"
+  line: "#D0D0CE"
+  text: "#0B0B0C"
+  text-muted: "#5C5C60"
+  accent: "#E82127"
+  accent-deep: "#B5141A"
+  accent-hero: "#FF4D52"
   danger: "#C9443A"
 typography:
   display:
@@ -46,7 +47,7 @@ components:
     height: "48px"
   chip:
     backgroundColor: "{colors.surface}"
-    textColor: "#3A4F46"
+    textColor: "#3A3A3C"
     rounded: "{rounded.pill}"
     padding: "0 16px"
     height: "42px"
@@ -56,34 +57,34 @@ components:
 
 ## Product Context
 
-Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand first on the hero (`iSpry.ai`), action line `Just ask.`, then the Spry composer. Soft clinic paper and sage green set a calm primary-care feel (One Medical energy); sage is accent and action, not atmosphere fog.
+Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand first on the hero (`iSpry.ai`), action line `Just ask.`, then the Spry composer. The palette is aerospace-stark: lunar titanium paper, near-black ink, and Tesla red as the only saturated accent — high contrast, minimal, industrial.
 
 ## Foundations
 
-- **Hero atmosphere:** full-bleed bright clinic lounge photograph (`/media/hero-*.avif`) with a soft ink readability wash that fades into clinic paper — light type on the first viewport
-- **Soft sage** (`#217A61`) for primary buttons, membership fill, focus borders, and light-surface brand accents
-- **Hero mint** (`#7BC4A8` / `--acc-hero-mint`) only on the dusk-washed hero (`.ai`, period, Telehealth/Tennessee accents)
-- **Mark:** soft medical cross in the sage tile (not a spark/starburst)
+- **Hero atmosphere:** full-bleed clinic lounge photograph (`/media/hero-*.avif`) with a black ink readability wash that fades into lunar paper — light type on the first viewport
+- **Tesla red** (`#E82127`) for primary buttons, membership fill, focus borders, and light-surface brand accents
+- **Hero signal** (`#FF4D52` / `--acc-hero`) only on the photo wash (`.ai`, period, Telehealth/Tennessee accents)
+- **Mark:** soft medical cross in the red tile (not a spark/starburst)
 - **Display:** Bricolage Grotesque 800; body IBM Plex Sans; labels IBM Plex Mono uppercase
-- **Depth:** soft clinic shadows on composer and panels — no glow stacks
-- **Motion:** hero fade-in; logo mark + sage period settle; composer focus lift; section reveal on scroll; respect `prefers-reduced-motion`
+- **Depth:** soft graphite shadows on composer and panels — no glow stacks
+- **Motion:** hero fade-in; logo mark + red period settle; composer focus lift; section reveal on scroll; respect `prefers-reduced-motion`
 
 ## Components
 
-- Primary pill button (sage on white text); ghost outline for Sign in
+- Primary pill button (Tesla red on white text); ghost outline for Sign in
 - White paper composer → chat shell once conversation starts
-- Starter chips under composer (white surface; sage on hover)
-- Membership price panel is solid sage; one-time visit is quiet white panel
-- Account modal and handoff forms share surface/line tokens on light scheme
+- Starter chips under composer (white surface; red on hover)
+- Membership price panel is solid red; one-time visit is quiet white panel
+- Account modal and handoff forms share surface/line tokens on the light scheme
 
 ## Layout
 
 - Sticky header: dark glass over the hero, light frosted bar after scroll (phone · license · reviewed 24/7) + Sign in
 - First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede that states the care flow (account → chat → physician → pharmacy) → composer CTA **Ask Spry**
 - Just below the fold: starter chips + physician strip (hidden once chat opens)
-- Below: How (video + Account / Chat / Summary / Doctor→Pharmacy steps) → Pricing → Limits → FAQ → Doctor → sage-charcoal footer safety
+- Below: How (video + Account / Chat / Summary / Doctor→Pharmacy steps) → Pricing → Limits → FAQ → Doctor → near-black footer safety
 
 ## Do / Don't
 
-**Do:** keep the clinic calm; brand larger than slogans; one primary action in the hero (Ask Spry); soft sage on light, hero mint only on the photo.  
-**Don't:** acid lime; dark neon AI chrome; purple SaaS gradients; cream + terracotta editorial; invent clinical claims or reviews.
+**Do:** keep contrast high; brand larger than slogans; one primary action in the hero (Ask Spry); Tesla red on light, hero signal red only on the photo.  
+**Don't:** soft sage clinic greens; acid lime; purple SaaS gradients; cream + terracotta editorial; invent clinical claims or reviews.
