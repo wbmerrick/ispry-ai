@@ -47,10 +47,10 @@ Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up 
 [doctor]
 KICKER: Your iSpry physician
 CAPTION: 24 hours a day, 7 days a week
-# "I Spry's" is spoken "eye sprize". "With I Spry" stays "eye spry",
-# and the active wording avoids the mashed "to be addressed".
-SAY: With I Spry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission.
-With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week, and each visit is addressed within 24 hours of intake submission.
+# "I Spry's" is spoken "eye sprize". "With I Spry" stays "eye spry".
+# Two sentences, so the voice can land the hours and then the 24-hour visit.
+SAY: With I Spry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week. Each visit is addressed within 24 hours of intake submission.
+With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week. Each visit is addressed within 24 hours of intake submission.
 
 [end]
 KICKER: ispry.ai
