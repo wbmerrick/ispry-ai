@@ -23,7 +23,7 @@ The payment receipt email is unchanged and still goes out on its own.
 
 `GET /api/stale-queue` runs from the Vercel cron in `vercel.json` every 15 minutes. It finds queue rows that are `queued` and older than `STALE_QUEUE_MINUTES` (default 60). One email to `NOTIFY_TO` says how many requests are waiting and the threshold in minutes. It does not name the patient.
 
-The same run escalates when a $49 card authorization expires within 24 hours and the visit is still unreviewed. That email is a count of authorizations. It does not name the patient. Each authorization is included once. See [`visit-authorization.md`](visit-authorization.md).
+The same run escalates when a $75 card authorization expires within 24 hours and the visit is still unreviewed. That email is a count of authorizations. It does not name the patient. Each authorization is included once. See [`visit-authorization.md`](visit-authorization.md).
 
 The same row is not included again until `STALE_ALERT_WINDOW_MINUTES` has passed (default: the same value as the threshold). A failed send clears the claim so the next run can try again. A second cron overlapping the first cannot claim a row the first run already claimed.
 

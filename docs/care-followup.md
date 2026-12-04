@@ -6,11 +6,11 @@ Four patient features. Email through Resend stays PHI-free: a fixed sentence plu
 
 Members already send a refill, follow-up, or question from My care. A patient who paid for a one-time visit and does not have an active membership can send **one kind of message**: a question about that visit.
 
-The window is `VISIT_FOLLOWUP_DAYS` (default 7, whole days from 1 to 90). It starts when the $49 visit is captured (`ispry_requests.capture_status` is `captured`, or unset on an older charge that was collected at checkout). An authorization that is still open, canceled, or expired does not open the window. If that visit was later marked reviewed in the review queue, the window is that many days after the later of the payment and the review, so a slow review does not use up the follow-up time. A visit that was refunded in full (`refund_status = succeeded`) or marked ineligible does not open a window. Only the latest qualifying visit counts.
+The window is `VISIT_FOLLOWUP_DAYS` (default 7, whole days from 1 to 90). It starts when the $75 visit is captured (`ispry_requests.capture_status` is `captured`, or unset on an older charge that was collected at checkout). An authorization that is still open, canceled, or expired does not open the window. If that visit was later marked reviewed in the review queue, the window is that many days after the later of the payment and the review, so a slow review does not use up the follow-up time. A visit that was refunded in full (`refund_status = succeeded`) or marked ineligible does not open a window. Only the latest qualifying visit counts.
 
 `POST /api/member` with `kind: "question"` creates an Akute task when the window is open. Refill and follow-up still require an active or trialing membership. The route is signed-in only (confirmed Supabase email). The same rate limit as other member requests applies: 5 posts per 10 minutes per IP. Turnstile runs when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are both set; if either is unset, the check is skipped, same as the rest of the site. The question text is written only on the Akute task. The physician email says a visit question is waiting and does not include the question.
 
-My care shows the question form while the window is open and says when it closes. After it closes, the page points back to a $49 visit or membership.
+My care shows the question form while the window is open and says when it closes. After it closes, the page points back to a $75 visit or membership.
 
 ## Check-in reminders
 
