@@ -60,7 +60,7 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 
 ## Foundations
 
-- **Hero atmosphere:** soft sage-tinted paper with a quiet photographic plane under a light wash so charcoal type stays AA — no acid lime, no dusk ink field
+- **Hero atmosphere:** full-bleed dusk hero photograph (`/media/hero-*.avif`) with an ink readability wash that fades into clinic paper below — light type on the first viewport
 - **Soft sage** (`#217A61`) for brand `.ai`, primary buttons, membership fill, and focus borders
 - **Display:** Bricolage Grotesque 800; body IBM Plex Sans; labels IBM Plex Mono uppercase
 - **Depth:** soft clinic shadows on composer and panels — no glow stacks
