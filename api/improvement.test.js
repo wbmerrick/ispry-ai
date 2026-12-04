@@ -74,10 +74,10 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   const poster = await stat(path.join(publicDir, "media", "how-ispry-works-poster.webp"));
   assert.ok(poster.size < 60 * 1024, poster.size);
   const html = await readFile(path.join(publicDir, "index.html"), "utf8");
-  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261204c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261204c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261204c"/);
-  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261204c"/);
+  assert.match(html, /poster="\/media\/how-ispry-works-poster\.webp\?v=20261204e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.webm\?v=20261204e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.mp4\?v=20261204e"/);
+  assert.match(html, /src="\/media\/how-ispry-works\.vtt\?v=20261204e"/);
   assert.match(html, /width="960"/);
   assert.match(html, /<summary>Transcript<\/summary>/);
   const caption = html.match(/<figcaption>([\d.]+)-second spot · doctor-reviewed 24\/7<\/figcaption>/);
@@ -117,7 +117,7 @@ test("the video poster is a small webp and clean paths redirect", async () => {
   assert.doesNotMatch(`${narrationBody}\n${vtt}\n${transcript}`, /not a diagnosis/i);
   const stage = await readFile(path.join(root, "scripts", "commercial-stage.html"), "utf8");
   assert.match(stage, /\/media\/hero-1920\.jpg/);
-  assert.match(stage, /#217A61/);
+  assert.match(stage, /#E82127/);
   assert.match(stage, /Bricolage Grotesque/);
   assert.match(stage, /\$75<\/span> a visit · or <span class="sage">\$125<\/span>\/month for up to 3 visits/);
   assert.match(stage, /or <span class="sage">\$125<\/span>\/month for up to 3 visits/);
@@ -261,8 +261,12 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /step-t">Chat with Spry<\/span>/);
   assert.match(home, /step-t">Summary to your physician<\/span>/);
   assert.match(home, /step-t">Doctor decides — Rx to your pharmacy<\/span>/);
-  assert.match(home, /--acc-hero-mint:#7BC4A8/);
-  assert.match(home, /\.hero-sub-accent\{color:var\(--acc-hero-mint\)\}/);
+  assert.match(home, /--acc-hero:#FF4D52/);
+  assert.match(home, /\.hero-sub-accent\{color:var\(--acc-hero\)\}/);
+  assert.match(home, /--acc:#E82127/);
+  assert.match(home, /--bg:#F4F4F2/);
+  assert.match(home, /--tx:#0B0B0C/);
+  assert.doesNotMatch(home, /#217A61|#7BC4A8|#F5F8F6/);
   assert.match(home, /id="sendIdleLabel">Ask Spry</);
   assert.doesNotMatch(home, /Create free account &amp; ask Spry/);
   assert.match(home, /id="starters"/);
