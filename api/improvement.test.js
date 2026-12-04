@@ -255,7 +255,10 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
   assert.match(home, /ask-line">Just ask/);
   assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">Physician-reviewed <span class="hero-sub-accent">Telehealth<\/span> built for <span class="hero-sub-accent">Tennessee<\/span><\/p>\s*<p class="lede">/);
-  assert.match(home, /\.hero-sub-accent\{color:#7BC4A8\}/);
+  assert.match(home, /--acc-hero-mint:#7BC4A8/);
+  assert.match(home, /\.hero-sub-accent\{color:var\(--acc-hero-mint\)\}/);
+  assert.match(home, /id="sendIdleLabel">Ask Spry</);
+  assert.doesNotMatch(home, /Create free account &amp; ask Spry/);
   assert.match(home, /id="starters"/);
   assert.doesNotMatch(home, /class="fact-band"/);
   assert.doesNotMatch(home, /class="beats"/);

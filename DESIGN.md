@@ -60,11 +60,13 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 
 ## Foundations
 
-- **Hero atmosphere:** full-bleed dusk hero photograph (`/media/hero-*.avif`) with an ink readability wash that fades into clinic paper below — light type on the first viewport
-- **Soft sage** (`#217A61`) for brand `.ai`, primary buttons, membership fill, and focus borders
+- **Hero atmosphere:** full-bleed bright clinic lounge photograph (`/media/hero-*.avif`) with a soft ink readability wash that fades into clinic paper — light type on the first viewport
+- **Soft sage** (`#217A61`) for primary buttons, membership fill, focus borders, and light-surface brand accents
+- **Hero mint** (`#7BC4A8` / `--acc-hero-mint`) only on the dusk-washed hero (`.ai`, period, Telehealth/Tennessee accents)
+- **Mark:** soft medical cross in the sage tile (not a spark/starburst)
 - **Display:** Bricolage Grotesque 800; body IBM Plex Sans; labels IBM Plex Mono uppercase
 - **Depth:** soft clinic shadows on composer and panels — no glow stacks
-- **Motion:** short hero fade-in; section reveal on scroll; respect `prefers-reduced-motion`
+- **Motion:** hero fade-in; logo mark + sage period settle; composer focus lift; section reveal on scroll; respect `prefers-reduced-motion`
 
 ## Components
 
@@ -76,12 +78,12 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 
 ## Layout
 
-- Sticky frosted header (phone · license · reviewed 24/7) + Sign in + Ask Spry
-- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede → composer
+- Sticky header: dark glass over the hero, light frosted bar after scroll (phone · license · reviewed 24/7) + Sign in
+- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede → composer CTA **Ask Spry** (free-account note in supporting hint)
 - Just below the fold: starter chips + physician strip (hidden once chat opens)
-- Below: How (video + numbered sequence) → Pricing → Limits → FAQ → Doctor → footer safety
+- Below: How (video + numbered sequence) → Pricing → Limits → FAQ → Doctor → sage-charcoal footer safety
 
 ## Do / Don't
 
-**Do:** keep the clinic calm; brand larger than slogans; one primary action in the hero (Ask Spry); soft sage as the only saturated accent.  
+**Do:** keep the clinic calm; brand larger than slogans; one primary action in the hero (Ask Spry); soft sage on light, hero mint only on the photo.  
 **Don't:** acid lime; dark neon AI chrome; purple SaaS gradients; cream + terracotta editorial; invent clinical claims or reviews.
