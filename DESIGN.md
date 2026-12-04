@@ -7,7 +7,7 @@ colors:
   surface-soft: "#EFEFEF"
   line: "#D0D0CE"
   text: "#0B0B0C"
-  text-muted: "#8E8E93"
+  text-muted: "#5C5C60"
   accent: "#E82127"
   accent-deep: "#B5141A"
   accent-hero: "#FF4D52"

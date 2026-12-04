@@ -1,4 +1,4 @@
-:root{--bg:#F4F4F2;--s1:#FFFFFF;--s0:#EFEFEF;--line:#D0D0CE;--line2:#B5B5B3;--tx:#0B0B0C;--tx2:#3A3A3C;--mut:#6E6E73;--mut2:#8E8E93;--acc:#E82127;--acc-deep:#B5141A;--acc-hero:#FF4D52;--ink:#FFFFFF;--red2:#A8332B;
+:root{--bg:#F4F4F2;--s1:#FFFFFF;--s0:#EFEFEF;--line:#D0D0CE;--line2:#B5B5B3;--tx:#0B0B0C;--tx2:#3A3A3C;--mut:#6E6E73;--mut2:#5C5C60;--acc:#E82127;--acc-deep:#B5141A;--acc-hero:#FF4D52;--ink:#FFFFFF;--red2:#A8332B;
 --disp:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;--sans:'IBM Plex Sans','IBM Plex Sans Fallback',system-ui,sans-serif;--mono:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
