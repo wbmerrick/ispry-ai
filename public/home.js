@@ -136,7 +136,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   });
   var chatDock = document.getElementById("chatDock");
   var intakeHint = document.getElementById("intakeHint");
-  var INTAKE_HINT = "Free account first — then Ask Spry. Leave name and birthdate out of chat.";
+  var INTAKE_HINT = "Free account first — then chat with Spry. Your physician reviews the summary; treatment can go to your pharmacy.";
   function storedOffer(){
     try { return sessionStorage.getItem(OFFER_KEY) || ""; } catch (e) { return ""; }
   }
