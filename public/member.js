@@ -531,7 +531,7 @@
           action: "checkin",
           weight_lb: weight,
           medication: med,
-          dose: $("mCkDose").value.trim(),
+          dose: med === "none" ? "" : $("mCkDose").value.trim(),
           missed: missed,
           side_effects: checkedValues(form, "side"),
           warnings: checkedValues(form, "warn"),

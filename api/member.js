@@ -100,9 +100,10 @@ export function parseCheckin(b = {}) {
   }
   const med = Object.hasOwn(CHECKIN_MEDS, b.medication) ? b.medication : "";
   if (!med) return { error: "Choose the GLP-1 you take, or Not taking a GLP-1." };
-  const missed = Object.hasOwn(CHECKIN_MISSED, b.missed) ? b.missed : (med === "none" ? "na" : "");
+  // No GLP-1 means no dose and no missed doses, even if hidden fields were filled first.
+  const missed = med === "none" ? "na" : (Object.hasOwn(CHECKIN_MISSED, b.missed) && b.missed !== "na" ? b.missed : "");
   if (!missed) return { error: "Tell your physician about missed doses." };
-  const dose = clean(b.dose, 40);
+  const dose = med === "none" ? "" : clean(b.dose, 40);
   const note = clean(b.note, 1000);
   const sideEffects = pickList(b.side_effects, CHECKIN_SIDE_EFFECTS);
   const warnings = pickList(b.warnings, CHECKIN_WARNINGS);

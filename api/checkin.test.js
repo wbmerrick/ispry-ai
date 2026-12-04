@@ -93,6 +93,11 @@ test("check-in fields are validated against fixed lists", () => {
   assert.deepEqual(ok.warnings, []);
   assert.equal(ok.urgent, false);
   assert.equal(parseCheckin({ medication: "none", weight_lb: "190" }).missed, "na");
+  const switched = parseCheckin({ medication: "none", weight_lb: "190", dose: "5 mg weekly", missed: "two_plus" });
+  assert.equal(switched.dose, "");
+  assert.equal(switched.missed, "na");
+  assert.doesNotMatch(checkinTaskText(switched), /dose as reported|Missed 2/);
+  assert.match(parseCheckin({ ...BASE, missed: "na" }).error, /missed doses/);
 });
 
 test("check-in chart text lists what was reported and says it is not a visit", () => {
