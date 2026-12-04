@@ -9,8 +9,8 @@
     width: 1920px;
     height: 1080px;
     overflow: hidden;
-    background: #F4F4F2;
-    color: #0B0B0C;
+    background: #07080C;
+    color: #F4F2EB;
   }
   * { box-sizing: border-box; }
   #stage {
@@ -18,14 +18,14 @@
     width: 1920px;
     height: 1080px;
     overflow: hidden;
-    background: #F4F4F2;
+    background: #07080C;
   }
-  /* Homepage hero. The photo pushes in; the clinic wash stays locked so type and room parallax. */
+  /* Homepage hero. The photo pushes in; the ink wash stays locked so type and room parallax. */
   #hero {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: #ECECEB;
+    background: #07080C;
   }
   #hero-photo {
     position: absolute;
@@ -34,20 +34,17 @@
     width: 116%;
     height: 116%;
     object-fit: cover;
-    object-position: center 42%;
-    opacity: 0.22;
-    filter: saturate(0.55) brightness(1.18);
+    object-position: center 46%;
     transform-origin: 50% 40%;
     will-change: transform;
   }
-  /* Same soft clinic wash as .hero-bg::after on the homepage. */
+  /* Same ink wash as .hero-bg::after on the homepage, eased just enough that the dusk room still reads behind the cards. */
   #wash {
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 70% 55% at 78% 18%, rgba(232,33,39,.16) 0%, rgba(232,33,39,0) 62%),
-      radial-gradient(ellipse 55% 45% at 12% 72%, rgba(200,200,200,.45) 0%, rgba(200,200,200,0) 70%),
-      linear-gradient(180deg, rgba(244,244,242,.55) 0%, rgba(244,244,242,.72) 28%, rgba(244,244,242,.88) 62%, #F4F4F2 100%);
+      radial-gradient(ellipse 58% 50% at 50% 42%, rgba(7,8,12,.50) 0%, rgba(7,8,12,.32) 48%, rgba(7,8,12,.08) 74%, rgba(7,8,12,0) 84%),
+      linear-gradient(180deg, rgba(7,8,12,.55) 0%, rgba(7,8,12,.22) 16%, rgba(7,8,12,.14) 40%, rgba(7,8,12,.28) 68%, rgba(7,8,12,.62) 90%, rgba(7,8,12,.78) 100%);
     pointer-events: none;
   }
   .bug {
@@ -62,15 +59,15 @@
   .bug-word {
     font: 800 44px/1 "Bricolage Grotesque", system-ui, sans-serif;
     letter-spacing: -0.03em;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
-  .sage { color: #E82127; }
+  .lime { color: #D7FF3F; }
   .mark {
     width: 52px;
     height: 52px;
     border-radius: 16px;
-    background: #E82127;
-    color: #FFFFFF;
+    background: #D7FF3F;
+    color: #07080C;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -92,10 +89,10 @@
     position: relative;
     width: 1120px;
     padding: 40px 56px 44px 60px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid #D0D0CE;
+    background: rgba(14, 18, 26, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 28px;
-    box-shadow: 0 24px 64px rgba(20, 36, 30, 0.12);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.48);
   }
   .card::before {
     content: "";
@@ -105,14 +102,14 @@
     bottom: 32px;
     width: 6px;
     border-radius: 0 4px 4px 0;
-    background: #E82127;
+    background: #D7FF3F;
   }
   .kicker {
     margin: 0 0 16px;
     font: 500 28px/1 "IBM Plex Mono", ui-monospace, monospace;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #E82127;
+    color: #D7FF3F;
   }
   h1, .brand {
     margin: 0;
@@ -120,7 +117,7 @@
     font-weight: 800;
     letter-spacing: -0.045em;
     line-height: 0.92;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   h1 { font-size: 104px; }
   .hook-card { width: 1500px; }
@@ -128,13 +125,13 @@
     margin: 0 0 10px;
     font: 800 72px/0.95 "Bricolage Grotesque", system-ui, sans-serif;
     letter-spacing: -0.045em;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   .hook-card h1 { font-size: 80px; }
   .hook-sub {
     margin: 18px 0 0;
     font: 600 40px/1.2 "IBM Plex Sans", system-ui, sans-serif;
-    color: #3A3A3C;
+    color: #F4F2EB;
   }
   .spry-card { width: 1600px; }
   .spry-card h1 {
@@ -145,14 +142,14 @@
   .sub {
     margin: 18px 0 0;
     font: 500 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
-    color: #3A3A3C;
+    color: #C9CEDA;
   }
   .price-card { width: 1280px; }
   .price-line {
     margin: 0;
     font: 800 88px/1.05 "Bricolage Grotesque", system-ui, sans-serif;
     letter-spacing: -0.045em;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   .price-line-or {
     margin-top: 16px;
@@ -162,14 +159,14 @@
   .lead-line {
     margin: 0;
     font: 600 44px/1.2 "IBM Plex Sans", system-ui, sans-serif;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   .doctor-card { width: 1680px; }
   #scene-doctor { padding-bottom: 150px; }
   .doctor-copy {
     margin: 12px 0 0;
     font: 600 34px/1.28 "IBM Plex Sans", system-ui, sans-serif;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   .end-card {
     width: 1480px;
@@ -196,18 +193,18 @@
   .end-meta {
     margin: 18px 0 0;
     font: 600 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
   .end-review {
     margin: 14px 0 0;
     font: 600 36px/1.25 "IBM Plex Sans", system-ui, sans-serif;
     letter-spacing: 0;
-    color: #E82127;
+    color: #D7FF3F;
   }
   .end-911 {
     margin: 22px 0 0;
     font: 600 40px/1.3 "IBM Plex Sans", system-ui, sans-serif;
-    color: #0B0B0C;
+    color: #F4F2EB;
   }
 </style>
 </head>
@@ -219,45 +216,45 @@
   <div id="wash" aria-hidden="true"></div>
   <div class="bug" id="bug">
     <span class="mark" id="bug-mark"></span>
-    <span class="bug-word">iSpry<span class="sage">.ai</span></span>
+    <span class="bug-word">iSpry<span class="lime">.ai</span></span>
   </div>
 
   <section class="scene" id="scene-hook">
     <div class="card hook-card" id="hook-card">
-      <p class="hook-brand" id="hook-kicker">iSpry<span class="sage">.ai</span></p>
-      <h1 id="hook-title">You can be seen <span class="sage">now</span>.</h1>
+      <p class="hook-brand" id="hook-kicker">iSpry<span class="lime">.ai</span></p>
+      <h1 id="hook-title">You can be seen <span class="lime">now</span>.</h1>
       <p class="hook-sub" id="hook-sub">Use the AI intake chat to save time by skipping the drive and the waiting room.</p>
     </div>
   </section>
 
   <section class="scene" id="scene-spry">
     <div class="card spry-card" id="spry-card">
-      <h1 id="spry-title">Our unique <span class="sage">AI intake</span><br>chats with you to create a summary<br>for your physician to review.</h1>
+      <h1 id="spry-title">Our unique <span class="lime">AI intake</span><br>chats with you to create a summary<br>for your physician to review.</h1>
     </div>
   </section>
 
   <section class="scene" id="scene-price">
     <div class="card price-card" id="price-card">
       <p class="kicker" id="price-kicker">Cash pay</p>
-      <p class="price-line" id="price-visit-line"><span class="sage">$75</span> a visit</p>
-      <p class="price-line price-line-or" id="price-member-line">or <span class="sage">$125</span>/month for up to 3 visits</p>
+      <p class="price-line" id="price-visit-line"><span class="lime">$75</span> a visit</p>
+      <p class="price-line price-line-or" id="price-member-line">or <span class="lime">$125</span>/month for up to 3 visits</p>
     </div>
   </section>
 
   <section class="scene" id="scene-doctor">
     <div class="card doctor-card" id="doctor-card">
       <p class="kicker" id="doctor-kicker">Our physicians</p>
-      <p class="doctor-copy" id="doctor-line">iSpry's <span class="sage">AI intake</span> is available <span class="sage">24 hours a day, 7 days a week</span>.</p>
-      <p class="doctor-copy" id="doctor-same">Your concerns are addressed the <span class="sage">same day</span> they are submitted. No appointments necessary.</p>
-      <p class="doctor-copy" id="doctor-big">Each visit is addressed within <span class="sage">24 hours</span> of intake submission.</p>
+      <p class="doctor-copy" id="doctor-line">iSpry's <span class="lime">AI intake</span> is available <span class="lime">24 hours a day, 7 days a week</span>.</p>
+      <p class="doctor-copy" id="doctor-same">Your concerns are addressed the <span class="lime">same day</span> they are submitted. No appointments necessary.</p>
+      <p class="doctor-copy" id="doctor-big">Each visit is addressed within <span class="lime">24 hours</span> of intake submission.</p>
     </div>
   </section>
 
   <section class="scene" id="scene-end">
     <div class="card end-card" id="end-card">
       <div class="mark end-mark" id="end-logo"></div>
-      <div class="brand" id="end-word">iSpry<span class="sage">.ai</span></div>
-      <p class="end-meta" id="end-price"><span class="sage">$75</span> a visit · or <span class="sage">$125</span>/month for up to 3 visits</p>
+      <div class="brand" id="end-word">iSpry<span class="lime">.ai</span></div>
+      <p class="end-meta" id="end-price"><span class="lime">$75</span> a visit · or <span class="lime">$125</span>/month for up to 3 visits</p>
       <p class="end-review" id="end-review">Reviewed 24 hours a day, seven days a week</p>
       <p class="end-911" id="end-911">In an emergency, call 911.</p>
     </div>
