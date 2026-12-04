@@ -254,7 +254,7 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /included membership visit does not refund the \$125|An included visit we find ineligible does not refund the \$125/);
   assert.match(home, /brand-hero[^>]*>iSpry<span>\.ai<\/span>/);
   assert.match(home, /ask-line">Just ask/);
-  assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">Physician-reviewed <span class="hero-sub-accent">Telehealth<\/span> built for <span class="hero-sub-accent">Tennessee<\/span><\/p>\s*<p class="lede">/);
+  assert.match(home, /ask-line">Just ask<span>\.<\/span><\/p>\s*<p class="hero-sub">A <span class="hero-sub-accent">Tennessee doctor<\/span>, from your phone\. <span class="hero-sub-accent">\$75<\/span> a visit\.<\/p>\s*<p class="lede">/);
   assert.match(home, /lede">Create a free account, chat with Spry, then your physician reviews the summary and can send treatment to your pharmacy\./);
   assert.match(home, /Account\. Chat\. Doctor\. Pharmacy\./);
   assert.match(home, /step-t">Create your account<\/span>/);

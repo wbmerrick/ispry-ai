@@ -1,8 +1,8 @@
-# $49 visit authorization
+# $75 visit authorization
 
-A one-time visit places a card hold. iSpry charges the $49 only after the physician accepts the request. If the request is ineligible before that charge, the hold is released and the patient is not charged. If the fee was already captured, the existing refund path still runs.
+A one-time visit places a card hold. iSpry charges the $75 only after the physician accepts the request. If the request is ineligible before that charge, the hold is released and the patient is not charged. If the fee was already captured, the existing refund path still runs.
 
-Membership stays on the $100 Payment Link. It is not part of this flow.
+Membership stays on the $125 Payment Link. It is not part of this flow.
 
 ## What the patient does
 
@@ -31,7 +31,7 @@ If more than one open authorization matches the completed task, none are capture
 - already `captured`, or Stripe reports the hold was captured: the existing refund (`Idempotency-Key: ineligible-refund-<request uuid>`).
 - already canceled: no second Stripe call.
 
-A membership visit is still flagged and the $100 is not refunded. See [`ineligible-refunds.md`](ineligible-refunds.md).
+A membership visit is still flagged and the $125 is not refunded. See [`ineligible-refunds.md`](ineligible-refunds.md).
 
 ## Expiry
 
@@ -41,15 +41,15 @@ Card authorizations last about 7 days. `GET /api/stale-queue` still sends the us
 
 Authorization is attempted first. If the Checkout Session cannot be created — a Stripe permission or authentication error, the capture columns or `ispry_requests` table missing, or any other error — the patient is sent to the immediate-capture Payment Link in `STRIPE_VISIT_URL`. The server logs a short code and sends one physician email per code per 15 minutes. That email has no patient detail.
 
-Keep `STRIPE_VISIT_URL` set to the $49 one-time Payment Link even when authorization is the default. It is the safety net. `STRIPE_VISIT_USE_PAYMENT_LINK=1` skips authorization and uses that link every time.
+Keep `STRIPE_VISIT_URL` set to the $75 one-time Payment Link even when authorization is the default. It is the safety net. `STRIPE_VISIT_USE_PAYMENT_LINK=1` skips authorization and uses that link every time.
 
 Capture and void do not call Stripe when those columns are missing. A stored charge can still be refunded. An accept returns `capture_unavailable` instead of failing the review.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `STRIPE_VISIT_USE_PAYMENT_LINK` | off | Set to `1` to always use the immediate-capture Payment Link. |
-| `STRIPE_VISIT_URL` | unset | $49 Payment Link. Automatic fallback when authorization cannot start, and the only visit URL when the flag is on. Do not point it at the $100 membership link. |
-| `STRIPE_VISIT_PRICE_ID` | unset | Optional `price_...` for the $49 one-time price. When unset, Checkout sends an inline $49 price named "iSpry one-time visit". |
+| `STRIPE_VISIT_URL` | unset | $75 Payment Link. Automatic fallback when authorization cannot start, and the only visit URL when the flag is on. Do not point it at the $125 membership link. |
+| `STRIPE_VISIT_PRICE_ID` | unset | Optional `price_...` for the $75 one-time price. When unset, Checkout sends an inline $75 price named "iSpry one-time visit". |
 | `STRIPE_SECRET_KEY` | required for the new flow | Restricted key. Needs Checkout Sessions: Write, PaymentIntents: Write, and the existing Refunds: Write. |
 
 `GET /api/checkout` returns `visit_mode` of `authorize`, `payment_link`, or `unconfigured`. `visit_url` is set only when the flag is on. The Payment Link is still used after intake when authorization cannot start.
@@ -64,9 +64,9 @@ On the existing restricted key:
 
 On the existing webhook endpoint `https://ispry.ai/api/stripe-webhook`, keep `checkout.session.completed`. Also send `payment_intent.succeeded` and `payment_intent.canceled`. Those two only update `capture_status` when metadata `ispry_plan` is `visit`. They do not open a second Akute task. A membership PaymentIntent is ignored.
 
-Create a one-time Price for $49 (USD) if you want a single product in the Dashboard, and set `STRIPE_VISIT_PRICE_ID` to that price id. The inline price works without it.
+Create a one-time Price for $75 (USD) if you want a single product in the Dashboard, and set `STRIPE_VISIT_PRICE_ID` to that price id. The inline price works without it.
 
-Do not turn on `STRIPE_VISIT_USE_PAYMENT_LINK` unless you intend to charge the $49 at checkout every time. Leave the Payment Link URL set either way. Public pages say the card is authorized and charged only after the physician accepts. A fallback checkout charges at Stripe instead, and the return screen says the visit was paid.
+Do not turn on `STRIPE_VISIT_USE_PAYMENT_LINK` unless you intend to charge the $75 at checkout every time. Leave the Payment Link URL set either way. Public pages say the card is authorized and charged only after the physician accepts. A fallback checkout charges at Stripe instead, and the return screen says the visit was paid.
 
 ## Migration
 

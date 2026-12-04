@@ -16,7 +16,7 @@ Adults physically in Tennessee who need physician-led telehealth without an urge
 
 ## Product Purpose
 
-iSpry lets a Tennessean describe a problem to Spry (AI intake), then a Tennessee-licensed physician (DO) reviews the case 24/7, including nights, weekends, and holidays. Cash-pay: $49 one-time visit or $100/month membership (up to 3 visits / month, up to 3 problems / visit).
+iSpry lets a Tennessean describe a problem to Spry (AI intake), then a Tennessee-licensed physician (DO) reviews the case 24/7, including nights, weekends, and holidays. Cash-pay: $75 one-time visit or $125/month membership (up to 3 visits / month, up to 3 problems / visit).
 
 ## Positioning
 
@@ -36,7 +36,7 @@ Physician-led rural/West Tennessee telehealth with AI that prepares the case and
 
 - Live: https://ispry.ai
 - A Tennessee-licensed physician (DO) · (731) 415-0724
-- Stripe membership Payment Link via `/api/checkout`. The $49 visit authorizes the card and captures it when the physician accepts (`docs/visit-authorization.md`). Physician counts are at `/ops.html` (`docs/ops-metrics.md`).
+- Stripe membership Payment Link via `/api/checkout`. The $75 visit authorizes the card and captures it when the physician accepts (`docs/visit-authorization.md`). Physician counts are at `/ops.html` (`docs/ops-metrics.md`).
 - Akute handoff configured (`/api/handoff?check=1`)
 - Supabase Auth + Resend SMTP confirmed for account email
 

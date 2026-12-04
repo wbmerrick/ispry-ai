@@ -1,8 +1,8 @@
 # Ineligible visit refunds
 
-When a physician marks a recorded visit ineligible, the server acts immediately. A $49 one-time visit is refunded. A visit covered by the $100 membership is not.
+When a physician marks a recorded visit ineligible, the server acts immediately. A $75 one-time visit is refunded. A visit covered by the $125 membership is not.
 
-Public pages keep both facts together: the $49 visit fee is refunded as soon as that request is found ineligible, and an included membership visit does not refund the $100. Cancellation of a membership still has no partial-month refund.
+Public pages keep both facts together: the $75 visit fee is refunded as soon as that request is found ineligible, and an included membership visit does not refund the $125. Cancellation of a membership still has no partial-month refund.
 
 ## Who can mark a visit ineligible
 
@@ -19,7 +19,7 @@ Anyone else gets `403`. A missing session gets `401`. The browser must send an a
 
 The Akute task for a paid visit, an included member visit, or a member-page request includes `Ineligibility review id: <uuid>`. That id is what the physician sends. It is not a clinical note.
 
-## $49 one-time visits
+## $75 one-time visits
 
 `checkout.session.completed` with `mode=payment` inserts `ispry_requests` (plan `visit`). The row stores the checkout id, payment intent, customer id, amount, account email, capture status, and Akute patient id when those values match the expected id shapes. Stripe metadata is not copied, so a condition never lands in this table.
 
@@ -35,13 +35,13 @@ A visit that is already `captured` (including a Payment Link checkout) calls the
 
 A retry uses the same key, so Stripe returns the original refund instead of creating a second one. If the row is already `succeeded` with a refund id, Stripe is not called again. The refund id and status are saved on the row. An audit row is written to `ispry_audit_log`.
 
-The patient email says the $49 visit fee refund was issued. It has no symptoms, no names, and no reason. Resend idempotency key: `patient-refund/<request uuid>`.
+The patient email says the $75 visit fee refund was issued. It has no symptoms, no names, and no reason. Resend idempotency key: `patient-refund/<request uuid>`.
 
 If Stripe, the store, or the patient email fails, the failure is logged with the review id and a short result code, and `NOTIFY_TO` gets an email with the same code. That email has no patient details. The API response is `502` or `503` when the refund did not happen, so the physician sees it in the client as well.
 
 A visit whose amount is not 4900 cents, or that has no payment intent and no charge, is not refunded. The row is `needs_review` and the physician is emailed to check Stripe by hand.
 
-## $100 membership visits
+## $125 membership visits
 
 Included member visits (`after: "book"` on handoff) and member-page requests (refill, follow-up, question) insert a row with plan `membership`. The message text is not stored.
 
