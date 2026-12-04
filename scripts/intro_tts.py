@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from importlib.metadata import version as package_version
 import wave
 from pathlib import Path
 
@@ -317,16 +318,20 @@ def main() -> None:
     if sum(counts) != len(sentences):
         raise SystemExit("Scene sentences do not add up to the full read.")
 
-    # kokoro-onnx speaks one batch as one performance. A second batch
-    # starts the voice over, which is the chop this spot is avoiding.
-    # The model context is 510 phonemes.
-    from kokoro_onnx.chunker import split_phonemes
-
-    phonemes = " ".join(kokoro.tokenizer.phonemize(full, "en-us").split())
-    batches = split_phonemes(phonemes)
-    if len(batches) != 1:
+    # kokoro-onnx 0.6.1 speaks one batch as one performance. A second
+    # batch starts the voice over, which is the chop this spot is avoiding.
+    # Its context is 510 phonemes, so a read at or under that length is one
+    # pass. This does not import kokoro_onnx.chunker: 0.4.7 has no such module.
+    if package_version("kokoro-onnx") != "0.6.1":
         raise SystemExit(
-            f"The read is {len(phonemes)} phonemes in {len(batches)} passes. "
+            "kokoro-onnx 0.6.1 is required so the spot is one continuous read. "
+            "Older 0.4.7 restarts the voice between sentences. "
+            "scripts/build-intro-video.sh installs 0.6.1, including into an existing environment."
+        )
+    phonemes = " ".join(kokoro.tokenizer.phonemize(full, "en-us").split())
+    if len(phonemes) > 510:
+        raise SystemExit(
+            f"The read is {len(phonemes)} phonemes. "
             "Shorten it so Kokoro can say it in one pass (510 phonemes)."
         )
 
