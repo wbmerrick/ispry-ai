@@ -79,9 +79,9 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 ## Layout
 
 - Sticky header: dark glass over the hero, light frosted bar after scroll (phone · license · reviewed 24/7) + Sign in
-- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede → composer CTA **Ask Spry** (free-account note in supporting hint)
+- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede that states the care flow (account → chat → physician → pharmacy) → composer CTA **Ask Spry**
 - Just below the fold: starter chips + physician strip (hidden once chat opens)
-- Below: How (video + numbered sequence) → Pricing → Limits → FAQ → Doctor → sage-charcoal footer safety
+- Below: How (video + Account / Chat / Summary / Doctor→Pharmacy steps) → Pricing → Limits → FAQ → Doctor → sage-charcoal footer safety
 
 ## Do / Don't
 
