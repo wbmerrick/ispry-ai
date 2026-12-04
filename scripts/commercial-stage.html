@@ -120,22 +120,22 @@
     color: #F4F2EB;
   }
   h1 { font-size: 104px; }
-  .hook-card { width: 1180px; }
+  .hook-card { width: 1500px; }
   .hook-brand {
     margin: 0 0 10px;
     font: 800 72px/0.95 "Bricolage Grotesque", system-ui, sans-serif;
     letter-spacing: -0.045em;
     color: #F4F2EB;
   }
-  .hook-card h1 { font-size: 108px; }
+  .hook-card h1 { font-size: 80px; }
   .hook-sub {
     margin: 18px 0 0;
-    font: 600 44px/1.15 "IBM Plex Sans", system-ui, sans-serif;
+    font: 600 40px/1.2 "IBM Plex Sans", system-ui, sans-serif;
     color: #F4F2EB;
   }
-  .spry-card { width: 1460px; }
+  .spry-card { width: 1600px; }
   .spry-card h1 {
-    font-size: 68px;
+    font-size: 58px;
     line-height: 1.08;
     letter-spacing: -0.04em;
   }
@@ -161,10 +161,11 @@
     font: 600 44px/1.2 "IBM Plex Sans", system-ui, sans-serif;
     color: #F4F2EB;
   }
-  .doctor-card { width: 1560px; }
+  .doctor-card { width: 1680px; }
+  #scene-doctor { padding-bottom: 150px; }
   .doctor-copy {
     margin: 12px 0 0;
-    font: 600 40px/1.25 "IBM Plex Sans", system-ui, sans-serif;
+    font: 600 34px/1.28 "IBM Plex Sans", system-ui, sans-serif;
     color: #F4F2EB;
   }
   .end-card {
@@ -221,14 +222,14 @@
   <section class="scene" id="scene-hook">
     <div class="card hook-card" id="hook-card">
       <p class="hook-brand" id="hook-kicker">iSpry<span class="lime">.ai</span></p>
-      <h1 id="hook-title">Be seen <span class="lime">NOW</span>.</h1>
-      <p class="hook-sub" id="hook-sub">Skip the drive and the waiting room.</p>
+      <h1 id="hook-title">You can be seen <span class="lime">now</span>.</h1>
+      <p class="hook-sub" id="hook-sub">Use the AI intake chat to save time by skipping the drive and the waiting room.</p>
     </div>
   </section>
 
   <section class="scene" id="scene-spry">
     <div class="card spry-card" id="spry-card">
-      <h1 id="spry-title">Use the <span class="lime">iSpry</span> chat<br>to create a summary<br>for your physician to review.</h1>
+      <h1 id="spry-title">Our unique <span class="lime">AI intake</span><br>chats with you to create a summary<br>for your physician to review.</h1>
     </div>
   </section>
 
@@ -242,9 +243,10 @@
 
   <section class="scene" id="scene-doctor">
     <div class="card doctor-card" id="doctor-card">
-      <p class="kicker" id="doctor-kicker">Your iSpry physician</p>
-      <p class="doctor-copy" id="doctor-line">iSpry's unique chat intake allows your concerns to be addressed by a physician <span class="lime">24 hours a day, 7 days a week</span>.</p>
-      <p class="doctor-copy" id="doctor-big">Each visit will be addressed within <span class="lime">24 hours</span> of intake submission.</p>
+      <p class="kicker" id="doctor-kicker">Our physicians</p>
+      <p class="doctor-copy" id="doctor-line">iSpry's <span class="lime">AI intake</span> is available <span class="lime">24 hours a day, 7 days a week</span>.</p>
+      <p class="doctor-copy" id="doctor-same">Your concerns are addressed the <span class="lime">same day</span> they are submitted. No appointments necessary.</p>
+      <p class="doctor-copy" id="doctor-big">Each visit is addressed within <span class="lime">24 hours</span> of intake submission.</p>
     </div>
   </section>
 
@@ -348,7 +350,8 @@ function renderFrame(t) {
     } else if (scene.id === "doctor") {
       enter(document.getElementById("doctor-kicker"), local, 0.0, 0.16);
       enter(document.getElementById("doctor-line"), local, 0.05, 0.18);
-      enter(document.getElementById("doctor-big"), local, 0.1, 0.24);
+      enter(document.getElementById("doctor-same"), local, 0.1, 0.2);
+      enter(document.getElementById("doctor-big"), local, 0.16, 0.22);
     } else if (scene.id === "end") {
       enter(document.getElementById("end-logo"), local, 0.0, 0.16);
       enter(document.getElementById("end-word"), local, 0.04, 0.2);

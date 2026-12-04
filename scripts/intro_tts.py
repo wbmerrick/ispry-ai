@@ -5,7 +5,7 @@ Reads scripts/intro-narration.txt. Writes one wav per scene, a full voice track,
 an original music bed, and manifest.json with timings for the edit.
 
 Voice: af_heart, the highest-graded Kokoro American English voice. Speed stays
-at 1.0 so the read is not sped up. The spot must finish in 32 seconds or less;
+at 1.0 so the read is not sped up. The spot must finish in 42 seconds or less;
 if it does not, cut words. Do not raise speed.
 
 "9 1 1" and "9 8 8" are spelled so they are not spoken as whole numbers.
@@ -250,6 +250,34 @@ def sentence_cuts(audio: np.ndarray, sr: int, weights: list[int]) -> list[float]
     return chosen
 
 
+def pack_scenes(lengths: list[int], limit: int = 500) -> list[tuple[int, int]]:
+    """Group consecutive scenes so each group stays within one Kokoro pass."""
+    groups: list[tuple[int, int]] = []
+    start = 0
+    used = 0
+    for index, length in enumerate(lengths):
+        needed = length if used == 0 else used + 1 + length
+        if used and needed > limit:
+            groups.append((start, index))
+            start = index
+            used = length
+        else:
+            used = needed
+    groups.append((start, len(lengths)))
+    return groups
+
+
+def fade_edges(samples: np.ndarray, sr: int, seconds: float = 0.008) -> np.ndarray:
+    fade = int(seconds * sr)
+    if len(samples) <= fade * 2:
+        return samples
+    audio = samples.astype(np.float32).copy()
+    ramp = np.linspace(0, 1, fade, dtype=np.float32)
+    audio[:fade] *= ramp
+    audio[-fade:] *= ramp[::-1]
+    return audio
+
+
 def to_vtt_time(seconds: float) -> str:
     ms = int(round(seconds * 1000))
     h, ms = divmod(ms, 3600000)
@@ -294,7 +322,7 @@ def main() -> None:
     parser.add_argument("--voices", required=True)
     parser.add_argument("--voice", default="af_heart")
     parser.add_argument("--speed", type=float, default=1.0)
-    parser.add_argument("--max-seconds", type=float, default=32.0)
+    parser.add_argument("--max-seconds", type=float, default=42.0)
     args = parser.parse_args()
 
     from kokoro_onnx import Kokoro
@@ -305,57 +333,68 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     sr = 24000
-    # One lead-in, then the whole spot as a single Kokoro pass so the
-    # melody does not restart on every card. The end hold lets the last
-    # card finish after "911". The voice itself is not sped up.
+    # One lead-in, then as few Kokoro passes as the 510-phoneme context
+    # allows. A pass is one performance, so the voice does not restart on
+    # every card. A second pass, when the script needs it, begins on a
+    # scene boundary. The end hold lets the last card finish after "911".
     lead = int(0.10 * sr)
     end_tail = int(0.32 * sr)
 
     spoken_by_scene = [(scene["say"] or scene["text"]) for scene in scenes]
-    full = " ".join(spoken_by_scene)
-    sentences = split_sentences(full)
     counts = [len(split_sentences(spoken)) for spoken in spoken_by_scene]
-    if sum(counts) != len(sentences):
-        raise SystemExit("Scene sentences do not add up to the full read.")
-
-    # kokoro-onnx 0.6.1 speaks one batch as one performance. A second
-    # batch starts the voice over, which is the chop this spot is avoiding.
-    # Its context is 510 phonemes, so a read at or under that length is one
-    # pass. This does not import kokoro_onnx.chunker: 0.4.7 has no such module.
     if package_version("kokoro-onnx") != "0.6.1":
         raise SystemExit(
             "kokoro-onnx 0.6.1 is required so the spot is one continuous read. "
             "Older 0.4.7 restarts the voice between sentences. "
             "scripts/build-intro-video.sh installs 0.6.1, including into an existing environment."
         )
-    phonemes = " ".join(kokoro.tokenizer.phonemize(full, "en-us").split())
-    if len(phonemes) > 510:
-        raise SystemExit(
-            f"The read is {len(phonemes)} phonemes. "
-            "Shorten it so Kokoro can say it in one pass (510 phonemes)."
-        )
 
+    def phoneme_length(text: str) -> int:
+        return len(" ".join(kokoro.tokenizer.phonemize(text, "en-us").split()))
+
+    lengths = [phoneme_length(text) for text in spoken_by_scene]
     create_kwargs = {"voice": args.voice, "speed": args.speed, "lang": "en-us"}
-    samples, sample_rate = kokoro.create(full, **create_kwargs)
-    if sample_rate != sr:
-        raise SystemExit(f"Unexpected sample rate {sample_rate}")
-    samples = samples.astype(np.float32)
-    fade = int(0.008 * sr)
-    if len(samples) > fade * 2:
-        ramp = np.linspace(0, 1, fade, dtype=np.float32)
-        samples[:fade] *= ramp
-        samples[-fade:] *= ramp[::-1]
-
-    weights = [len(kokoro.tokenizer.phonemize(sentence, "en-us")) for sentence in sentences]
-    cuts = sentence_cuts(samples, sr, weights)
+    pieces: list[np.ndarray] = []
     edges = [0.0]
-    consumed = 0
-    for count in counts[:-1]:
-        consumed += count
-        edges.append(cuts[consumed - 1])
-    edges.append(len(samples) / sr)
+    offset = 0.0
+    for group_start, group_end in pack_scenes(lengths):
+        chunk_spoken = spoken_by_scene[group_start:group_end]
+        chunk = " ".join(chunk_spoken)
+        phonemes = phoneme_length(chunk)
+        if phonemes > 510:
+            raise SystemExit(
+                f"A stretch of the read is {phonemes} phonemes. "
+                "Kokoro can say 510 in one pass."
+            )
+        samples, sample_rate = kokoro.create(chunk, **create_kwargs)
+        if sample_rate != sr:
+            raise SystemExit(f"Unexpected sample rate {sample_rate}")
+        samples = fade_edges(samples.astype(np.float32), sr)
+        sentences = split_sentences(chunk)
+        chunk_counts = counts[group_start:group_end]
+        if sum(chunk_counts) != len(sentences):
+            raise SystemExit("Scene sentences do not add up to the full read.")
+        weights = [phoneme_length(sentence) for sentence in sentences]
+        cuts = sentence_cuts(samples, sr, weights)
+        local = [0.0]
+        consumed = 0
+        for count in chunk_counts[:-1]:
+            consumed += count
+            local.append(cuts[consumed - 1])
+        for point in local:
+            at = offset + point
+            if edges and abs(edges[-1] - at) < 1e-4:
+                continue
+            edges.append(at)
+        pieces.append(samples)
+        offset += len(samples) / sr
+        print(f"pass {group_start + 1}-{group_end}  {phonemes} phonemes  {len(samples) / sr:.2f}s")
+    if not edges or abs(edges[-1] - offset) > 1e-4:
+        edges.append(offset)
+    if len(edges) != len(scenes) + 1:
+        raise SystemExit(f"Expected {len(scenes) + 1} scene edges, got {len(edges)}")
 
-    voice = np.concatenate([silence(lead), samples, silence(end_tail)])
+    voice = np.concatenate([silence(lead), *pieces, silence(end_tail)])
     peak = float(np.max(np.abs(voice))) or 1.0
     if peak > 0.98:
         voice *= 0.98 / peak

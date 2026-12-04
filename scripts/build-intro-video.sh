@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the homepage television spot: one cut, under 32 seconds.
+# Build the homepage television spot: one cut, under 42 seconds.
 #
 # What it makes
 #   public/media/how-ispry-works.mp4     1280x720, 30 fps, H.264, AAC, faststart, about 600–800 KB
@@ -21,7 +21,7 @@
 #
 # Sound
 #   Kokoro af_heart speaks the script at speed 1.0. Do not raise the speed.
-#   If the read exceeds 20 seconds, cut words.
+#   If the read exceeds 42 seconds, cut words.
 #   Music is an original bed synthesized in scripts/intro_tts.py.
 #   No third-party recording, sample, or composition. No royalty.
 #

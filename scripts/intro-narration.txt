@@ -1,4 +1,4 @@
-# iSpry television spot. End card included. The read stays under 32 seconds.
+# iSpry television spot. End card included. The read stays under 42 seconds.
 #
 # Spoken at Kokoro speed 1.0 (af_heart). Do not speed the voice up.
 # If the read runs long, cut words.
@@ -16,28 +16,27 @@
 # same ink wash, site type, and a clean card per beat. No physician name,
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
-# On-screen type stays inside these facts: use the iSpry chat to create
-# a summary for the physician to review, $75 a visit or $125 a month for
-# up to 3 visits, your iSpry physician, 24 hours a day, seven days a
-# week, ispry.ai, in an emergency call 911.
+# On-screen type stays inside these facts: the AI intake chat saves the
+# drive and the waiting room and creates a summary for the physician,
+# $75 a visit or $125 a month for up to 3 visits, physicians address
+# concerns the same day, no appointments, within 24 hours of intake,
+# ispry.ai, in an emergency call 911.
 #
 # Music is an original bed synthesized in scripts/intro_tts.py.
 # No third-party recording. No royalty.
 
 [hook]
 KICKER: iSpry.ai
-CAPTION: Be seen NOW.
-# Spoken as one phrase so the URL, "now", and the drive line connect.
-# "I Spry" is "eye spry". The card still shows "Be seen NOW."
-SAY: I Spry dot AI, be seen now, and skip the drive and the waiting room.
-iSpry.ai, be seen now, and skip the drive and the waiting room.
+CAPTION: You can be seen now.
+# "I Spry" is "eye spry". The card shows the same three ideas.
+SAY: I Spry dot AI. You can be seen now. Use the AI intake chat to save time by skipping the drive and the waiting room.
+iSpry.ai. You can be seen now. Use the AI intake chat to save time by skipping the drive and the waiting room.
 
 [spry]
-KICKER: iSpry chat
+KICKER: AI intake
 CAPTION: A summary for your physician to review
-# "ispry" as one word is "iss-pree". SAY uses "I Spry" so it is "eye spry".
-SAY: Use the I Spry chat to create a summary for your physician to review.
-Use the iSpry chat to create a summary for your physician to review.
+SAY: Our unique AI intake chats with you to create a summary for your physician to review.
+Our unique AI intake chats with you to create a summary for your physician to review.
 
 [price]
 KICKER: Cash pay
@@ -45,12 +44,12 @@ CAPTION: $75 a visit · or $125/month for up to 3 visits
 Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits.
 
 [doctor]
-KICKER: Your iSpry physician
+KICKER: Our physicians
 CAPTION: 24 hours a day, 7 days a week
-# "I Spry's" is spoken "eye sprize". "With I Spry" stays "eye spry".
-# Two sentences, so the voice can land the hours and then the 24-hour visit.
-SAY: With I Spry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week. Each visit is addressed within 24 hours of intake submission.
-With iSpry, the unique chat intake lets a physician address your concerns 24 hours a day, seven days a week. Each visit is addressed within 24 hours of intake submission.
+# "I Spry's" is spoken "eye sprize". SAY uses "I Spry AI" so it stays "eye spry".
+# The comma after "week" is the breath before "our physicians".
+SAY: Since I Spry AI intake is available 24 hours a day, seven days a week, our physicians are able to address your concerns the same day they are submitted. No appointments necessary. Each visit is addressed within 24 hours of intake submission.
+Since iSpry's AI intake is available 24 hours a day, seven days a week, our physicians are able to address your concerns the same day they are submitted. No appointments necessary. Each visit is addressed within 24 hours of intake submission.
 
 [end]
 KICKER: ispry.ai
