@@ -183,6 +183,8 @@
         return "Please enter the pharmacy city or address.";
       case "pharmacy_phone":
         return "Please enter the pharmacy phone.";
+      case "glp1_pharmacy":
+        return "Please choose where a GLP-1 should go if one is prescribed.";
       case "in_tennessee":
         return "Please confirm you will be in Tennessee during the visit.";
       case "consent":

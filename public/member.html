@@ -36,7 +36,13 @@ button.btn[disabled]{opacity:.55;cursor:default}
 .m-form textarea{min-height:130px;resize:vertical}
 .m-form select:focus-visible,.m-form textarea:focus-visible,button:focus-visible,.m-form input:focus-visible{outline:2px solid #8AB4FF;outline-offset:2px}
 .m-form label.c{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--tx2)}
-.m-form label.c input{margin-top:4px;width:18px;height:18px;accent-color:var(--acc)}
+.m-form label.c input{margin-top:4px;width:18px;height:18px;flex:0 0 18px;accent-color:var(--acc)}
+.m-form input[type=number],.m-form input[type=text]{width:100%;border-radius:14px;border:1px solid var(--line2);background:var(--s0);color:var(--tx);font:16px var(--sans);padding:12px 14px;box-sizing:border-box}
+.m-fs{border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin:0;display:grid;gap:8px}
+.m-fs legend{padding:0 6px;font-size:14px;color:var(--mut)}
+.m-fs-warn{border-color:rgba(255,107,91,.45)}
+#mCkMedMore{display:grid;gap:14px}
+#mCkMedMore[hidden]{display:none}
 .m-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .m-msg{margin:0;font-size:15px}
 .m-msg.err{color:var(--red2)}
@@ -149,6 +155,74 @@ button.btn[disabled]{opacity:.55;cursor:default}
         <div><button class="btn" type="submit" id="mReqSend">Send to my physician</button></div>
       </form>
 
+      <div class="card" id="mCheckin" hidden>
+        <h2 id="mCheckinH">Monthly check-in</h2>
+        <p class="m-sub">Weight and how your medicine is going. It goes to your physician's chart and does not use one of your visits. A new problem needs a new visit.</p>
+        <form class="m-form" id="mCheckinForm" aria-labelledby="mCheckinH" novalidate>
+          <label class="f">Today's weight in pounds (optional)
+            <input type="number" id="mCkWeight" inputmode="decimal" min="70" max="800" step="0.1" placeholder="Example: 212">
+          </label>
+          <label class="f">GLP-1 medicine
+            <select id="mCkMed" required>
+              <option value="">Choose one</option>
+              <option value="none">Not taking a GLP-1</option>
+              <option value="wegovy">Wegovy injection</option>
+              <option value="wegovy_pill">Wegovy tablet</option>
+              <option value="zepbound">Zepbound</option>
+              <option value="foundayo">Foundayo</option>
+              <option value="ozempic">Ozempic</option>
+              <option value="mounjaro">Mounjaro</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <div id="mCkMedMore" hidden>
+            <label class="f">Current dose (optional)
+              <input type="text" id="mCkDose" maxlength="40" placeholder="Example: 5 mg weekly">
+            </label>
+            <label class="f">Missed doses since your last check-in
+              <select id="mCkMissed">
+                <option value="">Choose one</option>
+                <option value="none">None</option>
+                <option value="one">1 dose</option>
+                <option value="two_plus">2 or more</option>
+                <option value="stopped">I stopped taking it</option>
+              </select>
+            </label>
+          </div>
+          <fieldset class="m-fs">
+            <legend>Side effects lately (check any)</legend>
+            <label class="c"><input type="checkbox" name="side" value="nausea"> <span>Nausea</span></label>
+            <label class="c"><input type="checkbox" name="side" value="vomiting"> <span>Vomiting</span></label>
+            <label class="c"><input type="checkbox" name="side" value="diarrhea"> <span>Diarrhea</span></label>
+            <label class="c"><input type="checkbox" name="side" value="constipation"> <span>Constipation</span></label>
+            <label class="c"><input type="checkbox" name="side" value="reflux"> <span>Heartburn or reflux</span></label>
+            <label class="c"><input type="checkbox" name="side" value="fatigue"> <span>Tired or low energy</span></label>
+            <label class="c"><input type="checkbox" name="side" value="low_appetite"> <span>Hard to eat enough</span></label>
+            <label class="c"><input type="checkbox" name="side" value="injection_site"> <span>Injection-site reaction</span></label>
+            <label class="c"><input type="checkbox" name="side" value="hair_shedding"> <span>Hair shedding</span></label>
+          </fieldset>
+          <fieldset class="m-fs m-fs-warn">
+            <legend>Warning signs (check any)</legend>
+            <label class="c"><input type="checkbox" name="warn" value="belly_back"> <span>Severe belly pain, may spread to the back</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="vomit_fluids"> <span>Vomiting and can't keep fluids down</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="ruq_fever"> <span>Right upper belly pain with fever, or yellow skin or eyes</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="low_sugar"> <span>Shaky, sweaty, or confused (possible low blood sugar)</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="neck"> <span>New lump in the neck, trouble swallowing, or hoarseness that won't go away</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="little_urine"> <span>Very little urine, or dizzy when standing</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="mood"> <span>New or worse depression, or thoughts of self-harm</span></label>
+            <label class="c"><input type="checkbox" name="warn" value="allergic"> <span>Swelling of face, lips, or throat, or hard to breathe</span></label>
+          </fieldset>
+          <p class="m-urgent" id="mCkUrgent" role="alert" hidden>Don't wait for a routine review. If it is severe, or you have trouble breathing, call 911 or go to the nearest ER now. For thoughts of self-harm, call or text 988. Otherwise call (731) 415-0724.</p>
+          <label class="f">Anything else for your physician (optional)
+            <textarea id="mCkNote" maxlength="1000" placeholder="How you're eating, activity, questions."></textarea>
+          </label>
+          <label class="m-hp" aria-hidden="true">Website <input type="text" id="mCkWebsite" tabindex="-1" autocomplete="off"></label>
+          <label class="c"><input type="checkbox" id="mCkTN"> <span>I am physically in Tennessee right now.</span></label>
+          <p class="m-msg" id="mCkMsg" role="status" aria-live="polite"></p>
+          <div><button class="btn" type="submit" id="mCkSend">Send check-in</button></div>
+        </form>
+      </div>
+
       <div class="card" id="mVisitQ" hidden>
         <h2 id="mVisitQH">Question about your visit</h2>
         <p id="mVisitQSub">You can send a follow-up question about your one-time visit for a limited time. A new problem needs a new visit.</p>
@@ -206,6 +280,6 @@ button.btn[disabled]{opacity:.55;cursor:default}
 </footer>
 <script src="/vendor/supabase.min.js?v=20261126"></script>
 <script src="/legal.js?v=20261126"></script>
-<script src="/member.js?v=20261203f"></script>
+<script src="/member.js?v=20261204a"></script>
 </body>
 </html>

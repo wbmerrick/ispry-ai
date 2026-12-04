@@ -32,6 +32,118 @@ export const REQUEST_KINDS = {
   question: "Question for the physician",
 };
 
+/**
+ * Monthly check-in (weight and GLP-1 progress). A member benefit that files an Akute
+ * task and does not count as one of the monthly visits. Fixed lists only, so the
+ * chart text is predictable; the free-text note is the one patient-written field.
+ */
+export const CHECKIN_MEDS = Object.freeze({
+  none: "Not taking a GLP-1",
+  wegovy: "Wegovy (semaglutide) injection",
+  wegovy_pill: "Wegovy (semaglutide) tablet",
+  zepbound: "Zepbound (tirzepatide)",
+  foundayo: "Foundayo (orforglipron)",
+  ozempic: "Ozempic (semaglutide)",
+  mounjaro: "Mounjaro (tirzepatide)",
+  other: "Other GLP-1",
+});
+export const CHECKIN_MISSED = Object.freeze({
+  none: "No missed doses",
+  one: "Missed 1 dose",
+  two_plus: "Missed 2 or more doses",
+  stopped: "Stopped taking it",
+  na: "Not applicable",
+});
+export const CHECKIN_SIDE_EFFECTS = Object.freeze({
+  nausea: "Nausea",
+  vomiting: "Vomiting",
+  diarrhea: "Diarrhea",
+  constipation: "Constipation",
+  reflux: "Heartburn or reflux",
+  fatigue: "Tired or low energy",
+  low_appetite: "Hard to eat enough",
+  injection_site: "Injection-site reaction",
+  hair_shedding: "Hair shedding",
+});
+/** Warning signs that should not wait for routine review. Any one marks the task urgent. */
+export const CHECKIN_WARNINGS = Object.freeze({
+  belly_back: "Severe belly pain, may spread to the back",
+  vomit_fluids: "Vomiting and can't keep fluids down",
+  ruq_fever: "Right upper belly pain with fever or yellow skin or eyes",
+  low_sugar: "Shaky, sweaty, or confused (possible low blood sugar)",
+  neck: "New lump in the neck, trouble swallowing, or lasting hoarseness",
+  little_urine: "Very little urine or dizzy on standing",
+  mood: "New or worse depression or thoughts of self-harm",
+  allergic: "Swelling of face, lips, or throat, or hard to breathe",
+});
+export const CHECKIN_URGENT_MESSAGE =
+  "Some of what you checked can be serious. Don't wait for your physician's review. " +
+  "If it is severe, or you have trouble breathing, call 911 or go to the nearest ER now. " +
+  "For thoughts of self-harm, call or text 988. Otherwise call (731) 415-0724. " +
+  "Your check-in was still sent to your physician.";
+
+function pickList(value, allowed, max = 12) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const v of value.slice(0, max)) {
+    if (typeof v === "string" && Object.hasOwn(allowed, v) && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/** Validated check-in fields, or { error }. Pure, for tests. */
+export function parseCheckin(b = {}) {
+  const raw = String(b.weight_lb ?? "").trim();
+  const weight = raw === "" ? null : Number(raw);
+  if (weight !== null && (!Number.isFinite(weight) || weight < 70 || weight > 800)) {
+    return { error: "Enter your weight in pounds, from 70 to 800, or leave it blank." };
+  }
+  const med = Object.hasOwn(CHECKIN_MEDS, b.medication) ? b.medication : "";
+  if (!med) return { error: "Choose the GLP-1 you take, or Not taking a GLP-1." };
+  const missed = Object.hasOwn(CHECKIN_MISSED, b.missed) ? b.missed : (med === "none" ? "na" : "");
+  if (!missed) return { error: "Tell your physician about missed doses." };
+  const dose = clean(b.dose, 40);
+  const note = clean(b.note, 1000);
+  const sideEffects = pickList(b.side_effects, CHECKIN_SIDE_EFFECTS);
+  const warnings = pickList(b.warnings, CHECKIN_WARNINGS);
+  if (weight === null && med === "none" && !sideEffects.length && !warnings.length && note.length < 3) {
+    return { error: "Add your weight or a short note so there is something for your physician to review." };
+  }
+  return {
+    weight: weight === null ? null : Math.round(weight * 10) / 10,
+    med,
+    dose,
+    missed,
+    sideEffects,
+    warnings,
+    note,
+    urgent: warnings.length > 0,
+  };
+}
+
+/** Akute task text for a check-in. Patient-reported, not verified. Pure, for tests. */
+export function checkinTaskText(c) {
+  const lines = [
+    "Monthly check-in sent from My care on ispry.ai (patient-reported, not verified).",
+    "",
+  ];
+  if (c.urgent) {
+    lines.push(`WARNING SIGNS REPORTED: ${c.warnings.map((k) => CHECKIN_WARNINGS[k]).join("; ")}.`);
+    lines.push("The patient was told not to wait: 911 or the ER if severe, 988 for self-harm thoughts, otherwise call the practice.");
+    lines.push("");
+  }
+  lines.push(`Weight: ${c.weight === null ? "Not reported" : `${c.weight} lb (patient-reported)`}`);
+  lines.push(`GLP-1: ${CHECKIN_MEDS[c.med]}${c.dose ? `, dose as reported: ${c.dose}` : ""}`);
+  lines.push(`Missed doses: ${CHECKIN_MISSED[c.missed]}`);
+  lines.push(`Side effects: ${c.sideEffects.length ? c.sideEffects.map((k) => CHECKIN_SIDE_EFFECTS[k]).join(", ") : "None reported"}`);
+  if (!c.urgent) lines.push(`Warning signs: none of the ${Object.keys(CHECKIN_WARNINGS).length} listed`);
+  lines.push(`Note: ${c.note || "None"}`);
+  lines.push("");
+  lines.push("Located in Tennessee: confirmed by patient. Signed in with a confirmed email matching this chart.");
+  lines.push("A check-in does not count as one of the member's monthly visits.");
+  return lines.join("\n");
+}
+
 const VISIT_QUESTION_CLOSED = "The follow-up window for that visit has closed. A new problem needs a new visit.";
 const VISIT_REFUNDED = "That visit was refunded, so a follow-up question isn't open. A new problem needs a new visit.";
 const VISIT_INELIGIBLE = "That visit isn't open for a follow-up question. A new problem needs a new visit.";
@@ -151,6 +263,8 @@ export default async function handler(req, res) {
     return json(res, 200, { ok: true, refill_reminders: { opted_in: saved.opted_in === true } });
   }
 
+  if (b.action === "checkin") return checkin(req, res, b, user);
+
   const kind = Object.hasOwn(REQUEST_KINDS, b.kind) ? b.kind : "";
   const message = clean(b.message, 2000);
   if (!kind) return json(res, 400, { error: "Choose what this request is about." });
@@ -250,5 +364,50 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error("member request error:", String(e?.message || e).slice(0, 200));
     return json(res, 502, { error: "We couldn't send this to your physician right now. Please try again shortly, or call (731) 415-0724." });
+  }
+}
+
+async function checkin(req, res, b, user) {
+  const c = parseCheckin(b);
+  if (c.error) return json(res, 400, { error: c.error });
+  if (b.in_tennessee !== true) {
+    return json(res, 400, { error: "iSpry can only treat patients located in Tennessee at the time of the request." });
+  }
+  const access = await resolveMembership(user.email, { userId: user.id });
+  const denial = memberBenefitDenial(access);
+  if (denial) {
+    return json(res, 402, {
+      ...denial,
+      visit_url: publicVisitUrl() || null,
+      visit_mode: visitCheckoutMode(),
+      join_url: checkoutUrl(),
+    });
+  }
+  if (!akuteConfigured() || !process.env.AKUTE_USER_ID) return json(res, 503, { error: "not_configured" });
+  try {
+    const patientId = await findPatientByEmail(user.email);
+    if (!patientId) return json(res, 409, { error: "no_chart" });
+    // Not recorded as a covered visit: a check-in is not one of the monthly visits.
+    await createTask({
+      title: `iSpry monthly check-in — weight and GLP-1${c.urgent ? " — WARNING SIGNS" : ""}`,
+      description: checkinTaskText(c),
+      patientId,
+      ownerId: String(process.env.AKUTE_USER_ID).trim(),
+      priority: c.urgent ? "p1" : "p2",
+      tags: c.urgent ? ["iSpry", "check-in", "warning signs"] : ["iSpry", "check-in"],
+    });
+    await notifyPhysician({
+      subject: `iSpry: new member check-in${c.urgent ? " (flagged)" : ""}`,
+      text: "A member check-in task is waiting in Akute." +
+        (c.urgent ? "\n\nThe patient checked a warning sign. Open Akute to read it. This email has no clinical detail." : "") +
+        "\n\nOpen Akute to review.",
+    });
+    return json(res, 200, { ok: true, urgent: c.urgent, message: c.urgent ? CHECKIN_URGENT_MESSAGE : null });
+  } catch (e) {
+    console.error("member checkin error:", String(e?.message || e).slice(0, 200));
+    return json(res, 502, {
+      error: "We couldn't send this to your physician right now. Please try again shortly, or call (731) 415-0724.",
+      ...(c.urgent ? { message: CHECKIN_URGENT_MESSAGE.replace(" Your check-in was still sent to your physician.", "") } : {}),
+    });
   }
 }

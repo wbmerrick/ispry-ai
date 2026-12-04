@@ -213,6 +213,7 @@
       text("mReqIntro", "For refills, a follow-up on a recent visit, or a quick question. A new problem needs a new visit with Spry.");
       show($("mReqForm"), data.chart_linked !== false);
       show($("mNoChart"), data.chart_linked === false);
+      show($("mCheckin"), benefits && data.chart_linked !== false);
     } else if (question.open) {
       show($("mReqForm"), false);
       show($("mNoChart"), false);
@@ -486,8 +487,92 @@
     }
   }
 
+  function ckMsg(s, cls) {
+    var el = $("mCkMsg");
+    el.textContent = s;
+    el.className = "m-msg" + (cls ? " " + cls : "");
+  }
+
+  function checkedValues(form, name) {
+    var out = [];
+    var boxes = form.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push(boxes[i].value);
+    return out;
+  }
+
+  function onCheckinChange() {
+    var form = $("mCheckinForm");
+    var med = $("mCkMed").value;
+    show($("mCkMedMore"), Boolean(med) && med !== "none");
+    show($("mCkUrgent"), checkedValues(form, "warn").length > 0);
+  }
+
+  async function onCheckin(e) {
+    e.preventDefault();
+    var form = $("mCheckinForm");
+    var med = $("mCkMed").value;
+    var weight = $("mCkWeight").value.trim();
+    var missed = med === "none" ? "na" : $("mCkMissed").value;
+    if (weight && (!(Number(weight) >= 70) || !(Number(weight) <= 800))) { ckMsg("Enter your weight in pounds, from 70 to 800, or leave it blank.", "err"); $("mCkWeight").focus(); return; }
+    if (!med) { ckMsg("Choose the GLP-1 you take, or Not taking a GLP-1.", "err"); $("mCkMed").focus(); return; }
+    if (!missed) { ckMsg("Tell your physician about missed doses.", "err"); $("mCkMissed").focus(); return; }
+    if (!$("mCkTN").checked) { ckMsg("Confirm you are in Tennessee right now.", "err"); $("mCkTN").focus(); return; }
+    var btn = $("mCkSend");
+    btn.disabled = true;
+    ckMsg("Sending…");
+    try {
+      var s = await sb.auth.getSession();
+      var fresh = s && s.data && s.data.session;
+      if (!fresh) { signedOut(); return; }
+      var r = await fetch("/api/member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + fresh.access_token },
+        body: JSON.stringify({
+          action: "checkin",
+          weight_lb: weight,
+          medication: med,
+          dose: $("mCkDose").value.trim(),
+          missed: missed,
+          side_effects: checkedValues(form, "side"),
+          warnings: checkedValues(form, "warn"),
+          note: $("mCkNote").value.trim(),
+          in_tennessee: true,
+          website: $("mCkWebsite").value,
+        }),
+      });
+      var data = await r.json().catch(function () { return null; });
+      if (r.status === 401) { signedOut(); return; }
+      if (r.ok) {
+        form.reset();
+        onCheckinChange();
+        ckMsg(data && data.urgent && data.message
+          ? data.message
+          : "Sent. Your physician will see it with your chart. It did not use one of your visits.", data && data.urgent ? "err" : "ok");
+      } else if (r.status === 402 && data && data.code === "membership_inactive") {
+        show($("mCheckin"), false);
+        paintInactive(data.error, { visit_url: data.visit_url, join_url: data.join_url });
+      } else if (data && data.error === "no_chart") {
+        show($("mCheckin"), false);
+        show($("mNoChart"), true);
+      } else if (data && data.error === "not_configured") {
+        ckMsg("Check-ins are not available right now. Please call (731) 415-0724.", "err");
+      } else {
+        ckMsg((data && data.error) || "That didn't send. Please try again, or call (731) 415-0724.", "err");
+      }
+    } catch (ex) {
+      ckMsg("That didn't send. Check your connection and try again, or call (731) 415-0724.", "err");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function init() {
     $("mReqForm").addEventListener("submit", onRequest);
+    var ckForm = $("mCheckinForm");
+    if (ckForm) {
+      ckForm.addEventListener("submit", onCheckin);
+      ckForm.addEventListener("change", onCheckinChange);
+    }
     var visitForm = $("mVisitQForm");
     if (visitForm) visitForm.addEventListener("submit", onVisitQuestion);
     var refillBox = $("mRefillOpt");
