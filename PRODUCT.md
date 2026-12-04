@@ -46,4 +46,4 @@ Physician-led rural/West Tennessee telehealth with AI that prepares the case and
 
 ## Notes (inferred)
 
-Facts above are inferred from README, live site copy, and API checks. Visual direction stays in DESIGN.md / existing CSS (dark ink + acid lime on a solid canvas)—not decided here.
+Facts above are inferred from README, live site copy, and API checks. Visual direction stays in DESIGN.md / existing CSS (soft clinic paper + sage accent)—not decided here.

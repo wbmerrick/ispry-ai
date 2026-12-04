@@ -1,15 +1,16 @@
 ---
 name: iSpry.ai
-description: Dark mountain telehealth — acid lime brand on ink, Bricolage display, glass composer
+description: Calm clinic telehealth — soft sage on clinical paper, Bricolage display, white intake composer
 colors:
-  ink: "#07080C"
-  surface: "#12161F"
-  surface-deep: "#0E1219"
-  line: "#232938"
-  text: "#F4F2EB"
-  text-muted: "#A3AABB"
-  accent: "#D7FF3F"
-  danger: "#FF6B5B"
+  paper: "#F5F8F6"
+  surface: "#FFFFFF"
+  surface-soft: "#F0F5F2"
+  line: "#D5E0DA"
+  text: "#14241E"
+  text-muted: "#5E7368"
+  accent: "#217A61"
+  accent-deep: "#1A6550"
+  danger: "#C9443A"
 typography:
   display:
     fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
@@ -25,7 +26,7 @@ typography:
     letterSpacing: "0.12em"
 rounded:
   pill: "999px"
-  composer: "32px"
+  composer: "24px"
   panel: "28px"
 spacing:
   section: "104px"
@@ -33,7 +34,7 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
-    textColor: "{colors.ink}"
+    textColor: "#FFFFFF"
     rounded: "{rounded.pill}"
     padding: "0 22px"
     height: "48px"
@@ -44,43 +45,43 @@ components:
     padding: "0 22px"
     height: "48px"
   chip:
-    backgroundColor: "rgba(7,8,12,.55)"
-    textColor: "#E8ECF4"
+    backgroundColor: "{colors.surface}"
+    textColor: "#3A4F46"
     rounded: "{rounded.pill}"
-    padding: "0 20px"
-    height: "46px"
+    padding: "0 16px"
+    height: "42px"
 ---
 
 # Design System — iSpry.ai
 
 ## Product Context
 
-Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand first on the hero (`iSpry.ai`), action line `Just ask.`, then the Spry composer. A full-bleed dusk interior is the hero atmosphere; lime is accent, not fog.
+Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand first on the hero (`iSpry.ai`), action line `Just ask.`, then the Spry composer. Soft clinic paper and sage green set a calm primary-care feel (One Medical energy); sage is accent and action, not atmosphere fog.
 
 ## Foundations
 
-- **Hero photograph** (`/media/hero-*.avif`) with an ink readability wash so type stays AA — no lime radial, no grain overlay
-- **Acid lime** for brand `.ai`, primary buttons, and focus borders only
+- **Hero atmosphere:** soft sage-tinted paper with a quiet photographic plane under a light wash so charcoal type stays AA — no acid lime, no dusk ink field
+- **Soft sage** (`#217A61`) for brand `.ai`, primary buttons, membership fill, and focus borders
 - **Display:** Bricolage Grotesque 800; body IBM Plex Sans; labels IBM Plex Mono uppercase
-- **Depth:** one soft shadow on the composer — no glow stacks
+- **Depth:** soft clinic shadows on composer and panels — no glow stacks
 - **Motion:** short hero fade-in; section reveal on scroll; respect `prefers-reduced-motion`
 
 ## Components
 
-- Primary pill button (lime on ink); ghost outline for Sign in
-- Quiet glass composer → chat shell once conversation starts
-- Starter chips under composer (neutral outline; lime on hover)
-- Membership price panel is solid lime; one-time visit is quiet dark panel
-- Account modal and handoff forms share surface/line tokens
+- Primary pill button (sage on white text); ghost outline for Sign in
+- White paper composer → chat shell once conversation starts
+- Starter chips under composer (white surface; sage on hover)
+- Membership price panel is solid sage; one-time visit is quiet white panel
+- Account modal and handoff forms share surface/line tokens on light scheme
 
 ## Layout
 
-- Sticky lean header (phone · license · reviewed 24/7) + Sign in + Ask Spry
-- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede → composer (dusk interior is the image)
+- Sticky frosted header (phone · license · reviewed 24/7) + Sign in + Ask Spry
+- First viewport: brand H1 (`iSpry.ai`) → Just ask. → subheading (Physician-reviewed Telehealth built for Tennessee) → lede → composer
 - Just below the fold: starter chips + physician strip (hidden once chat opens)
 - Below: How (video + numbered sequence) → Pricing → Limits → FAQ → Doctor → footer safety
 
 ## Do / Don't
 
-**Do:** ship the dusk hero photograph; kill extras; brand larger than slogans; one primary action in the hero (Ask Spry).  
-**Don't:** lime atmosphere fog; grain theater; intro video in the first viewport; purple SaaS gradients; invent clinical claims or reviews.
+**Do:** keep the clinic calm; brand larger than slogans; one primary action in the hero (Ask Spry); soft sage as the only saturated accent.  
+**Don't:** acid lime; dark neon AI chrome; purple SaaS gradients; cream + terracotta editorial; invent clinical claims or reviews.
