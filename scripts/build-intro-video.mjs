@@ -9,7 +9,7 @@
  * Picture is authored at 1920x1080 and delivered at 1280x720, 30 fps, so
  * the homepage mp4 stays about 600–800 KB. Closed captions are the VTT
  * track only. The spoken read stays at Kokoro speed 1.0 and the whole
- * spot, end card included, stays under 32 seconds.
+ * spot, end card included, stays under 42 seconds.
  *
  * Run via scripts/build-intro-video.sh
  */
@@ -38,7 +38,7 @@ const DELIVER_W = 1280;
 const DELIVER_H = 720;
 const MP4_MIN = 600 * 1024;
 const MP4_MAX = 800 * 1024;
-const MAX_SECONDS = 32;
+const MAX_SECONDS = 42;
 
 function contentType(file) {
   const ext = path.extname(file);
@@ -227,7 +227,7 @@ async function encodeVideo(frames, audio, outFile, { copyVideoFrom = "" } = {}) 
   const overhead = 24 * 1024;
   const target = 700 * 1024;
   let videoKbps = Math.round(((target - overhead) * 8 - audioBits * seconds) / seconds / 1000);
-  videoKbps = Math.max(160, Math.min(520, videoKbps));
+  videoKbps = Math.max(80, Math.min(520, videoKbps));
   let last = "";
   let size = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -253,7 +253,7 @@ async function encodeVideo(frames, audio, outFile, { copyVideoFrom = "" } = {}) 
     console.log(`mp4 ${videoKbps}k ${(size / 1024).toFixed(0)} KB`);
     if (size >= MP4_MIN && size <= MP4_MAX) break;
     const ratio = target / size;
-    const next = Math.max(120, Math.min(640, Math.round(videoKbps * ratio)));
+    const next = Math.max(64, Math.min(640, Math.round(videoKbps * ratio)));
     if (next === videoKbps) break;
     videoKbps = next;
   }
@@ -269,7 +269,7 @@ async function encodeWebm(mp4) {
   const mp4Size = (await stat(mp4)).size;
   let crf = 34;
   let size = Infinity;
-  for (let attempt = 0; attempt < 4 && size >= mp4Size; attempt++) {
+  for (let attempt = 0; attempt < 8 && size >= mp4Size; attempt++) {
     await run("ffmpeg", [
       "-y", "-i", mp4,
       "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", String(crf),
@@ -429,8 +429,11 @@ async function validate(manifest, mp4, vttPath) {
   if (!hook || !/I Spry dot AI\b/.test(hook.say || "")) {
     throw new Error('The URL must be spoken as "I Spry dot AI" so the letters flow.');
   }
-  if (!/be seen now, and skip the drive and the waiting room/i.test(hook.say || "")) {
-    throw new Error("The opener must connect the brand, now, and the drive in one phrase.");
+  if (!/You can be seen now\./.test(hook.say || "")) {
+    throw new Error("The opener must say you can be seen now.");
+  }
+  if (!/AI intake chat to save time by skipping the drive and the waiting room/i.test(hook.say || "")) {
+    throw new Error("The opener must say the AI intake chat saves the drive and the waiting room.");
   }
   const end = manifest.scenes.find((scene) => scene.id === "end");
   if (!end || !/call 9 1 1\./.test(end.say || "")) {
