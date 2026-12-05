@@ -130,8 +130,9 @@ async function renderFrames(origin, manifest) {
   const html = template.replace("/*__FILM__*/", JSON.stringify(film));
   await writeFile(path.join(WORK, "stage.html"), html);
 
+  // ISPRY_CHROME_PATH points at a Chrome/Chromium binary when system Chrome is not installed.
   const browser = await chromium.launch({
-    channel: "chrome",
+    ...(process.env.ISPRY_CHROME_PATH ? { executablePath: process.env.ISPRY_CHROME_PATH } : { channel: "chrome" }),
     headless: true,
     args: ["--disable-dev-shm-usage", "--hide-scrollbars", "--font-render-hinting=medium"],
   });
@@ -480,7 +481,7 @@ async function main() {
   try {
     if (process.env.SPOT_PREVIEW === "1") {
       await renderFrames(origin, manifest);
-      const artifactDir = "/opt/cursor/artifacts";
+      const artifactDir = process.env.ISPRY_ARTIFACT_DIR || "/opt/cursor/artifacts";
       await mkdir(artifactDir, { recursive: true });
       for (const scene of manifest.scenes) {
         const from = path.join(WORK, "preview", `${scene.id}.jpg`);
@@ -505,7 +506,7 @@ async function main() {
     await patchHtml(manifest, dur);
     const checked = await validate(manifest, mp4, path.join(PUBLIC, "media", "how-ispry-works.vtt"));
     const tvLoud = await measureLoudness(tv);
-    const artifactDir = "/opt/cursor/artifacts";
+    const artifactDir = process.env.ISPRY_ARTIFACT_DIR || "/opt/cursor/artifacts";
     await mkdir(artifactDir, { recursive: true });
     const sheetOut = path.join(artifactDir, "ispry-tv-contact-sheet.png");
     const mp4Out = path.join(artifactDir, "how-ispry-works.mp4");

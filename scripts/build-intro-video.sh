@@ -52,8 +52,8 @@ if ! command -v ffmpeg >/dev/null || ! command -v node >/dev/null || ! command -
   echo "Need ffmpeg, node, and python3." >&2
   exit 1
 fi
-if ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null; then
-  echo "Need Google Chrome (Playwright channel: chrome)." >&2
+if [[ -z "${ISPRY_CHROME_PATH:-}" ]] && ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null; then
+  echo "Need Google Chrome (Playwright channel: chrome), or set ISPRY_CHROME_PATH." >&2
   exit 1
 fi
 
