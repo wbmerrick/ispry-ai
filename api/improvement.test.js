@@ -29,7 +29,12 @@ test("patient payment email is a receipt with next steps and no symptoms", () =>
   assert.doesNotMatch(visit.text, /not stated in this email/i);
   assert.doesNotMatch(visit.text, /UTI|sore throat|semaglutide|diagnosis:/i);
   const member = patientPaymentCopy({ plan: "membership", amount: "$125.00 USD" });
-  assert.match(member.text, /\$125 a month/);
+  assert.match(member.text, /renews monthly at the same price/i);
+  assert.match(member.text, /Amount on the Stripe receipt: \$125\.00 USD/);
+  // A member kept at the earlier $100 price must not be told they pay $125.
+  const legacy = patientPaymentCopy({ plan: "membership", amount: "$100.00 USD" });
+  assert.match(legacy.text, /\$100\.00 USD/);
+  assert.doesNotMatch(legacy.text, /\$125/);
   assert.match(member.text, /no partial-month refund/i);
   assert.match(member.text, /does not refund this membership/i);
   assert.doesNotMatch(member.text, /full refund of the iSpry visit fee/);
