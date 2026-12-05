@@ -145,7 +145,101 @@
     li(list, priceLine("Visit price", data.visit_price));
   }
 
+  var LAB_STATUS = {
+    not_found: "No match in this lab's catalog. Ask Akute support for the code.",
+    lookup_failed: "Akute did not answer. Try again in a minute.",
+    key_rejected: "Akute rejected the API key.",
+  };
+  var LAB_ERROR = {
+    akute_key_missing: "AKUTE_API_KEY is not set in Vercel.",
+    akute_key_rejected: "Akute rejected the API key. Check AKUTE_API_KEY in Vercel.",
+    performer_missing: "Enter the lab performer ID from Akute support, or set AKUTE_LAB_PERFORMER_ID in Vercel.",
+    performer_invalid: "That performer ID does not look right. It is letters, numbers, and dashes, like f-1234abcd.",
+  };
+  var labPicks = {};
+
+  function paintLabJson() {
+    var out = {};
+    Object.keys(labPicks).forEach(function (id) { if (labPicks[id]) out[id] = [labPicks[id]]; });
+    $("opsLabJson").value = JSON.stringify(out, null, 2);
+    show($("opsLabOut"), Object.keys(out).length > 0);
+  }
+
+  function labCard(panel) {
+    var box = document.createElement("div");
+    box.className = "ops-lab";
+    var h = document.createElement("h3");
+    h.textContent = panel.label;
+    box.appendChild(h);
+    if (!panel.candidates || !panel.candidates.length) {
+      var p = document.createElement("p");
+      p.className = "ops-note";
+      p.textContent = LAB_STATUS[panel.status] || "No match.";
+      box.appendChild(p);
+      return box;
+    }
+    panel.candidates.forEach(function (c, i) {
+      var label = document.createElement("label");
+      var radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "lab-" + panel.id;
+      radio.checked = i === 0;
+      radio.addEventListener("change", function () { labPicks[panel.id] = c; paintLabJson(); });
+      var span = document.createElement("span");
+      span.textContent = c.display + " ";
+      var code = document.createElement("code");
+      code.textContent = "code " + c.code;
+      span.appendChild(code);
+      label.appendChild(radio);
+      label.appendChild(span);
+      box.appendChild(label);
+    });
+    labPicks[panel.id] = panel.candidates[0];
+    return box;
+  }
+
+  async function findLabCodes() {
+    var list = $("opsLabList");
+    list.textContent = "";
+    labPicks = {};
+    show($("opsLabOut"), false);
+    text("opsLabMsg", "Searching Akute's lab catalog…");
+    var session = await sb.auth.getSession();
+    var fresh = session && session.data && session.data.session;
+    if (!fresh || !fresh.access_token) return signedOut();
+    var performer = ($("opsLabPerformer").value || "").trim();
+    var response;
+    try {
+      response = await fetch("/api/ops?check=lab_codes" + (performer ? "&performer=" + encodeURIComponent(performer) : ""), {
+        headers: { Accept: "application/json", Authorization: "Bearer " + fresh.access_token },
+      });
+    } catch (e) { response = null; }
+    if (!response || !response.ok) {
+      text("opsLabMsg", "The lab code search is unavailable right now.");
+      return;
+    }
+    var data = (await response.json()).labs || {};
+    if (data.error && !(data.panels || []).length) {
+      text("opsLabMsg", LAB_ERROR[data.error] || "The lab code search could not run.");
+      return;
+    }
+    var found = (data.panels || []).filter(function (p) { return p.candidates && p.candidates.length; }).length;
+    text("opsLabMsg", (LAB_ERROR[data.error] ? LAB_ERROR[data.error] + " " : "") +
+      "Found codes for " + found + " of " + (data.panels || []).length + " tests at lab " + data.performer_id +
+      " (" + data.environment + "). The first match is pre-selected; change it if a better one is listed.");
+    (data.panels || []).forEach(function (panel) { list.appendChild(labCard(panel)); });
+    paintLabJson();
+  }
+
   async function init() {
+    var labBtn = $("opsLabBtn");
+    if (labBtn) labBtn.addEventListener("click", function () { findLabCodes(); });
+    var labCopy = $("opsLabCopy");
+    if (labCopy) labCopy.addEventListener("click", async function () {
+      try { await navigator.clipboard.writeText($("opsLabJson").value); labCopy.textContent = "Copied"; }
+      catch (e) { $("opsLabJson").select(); labCopy.textContent = "Press Ctrl/Cmd+C"; }
+      setTimeout(function () { labCopy.textContent = "Copy"; }, 2000);
+    });
     var stripeBtn = $("opsStripeBtn");
     if (stripeBtn) stripeBtn.addEventListener("click", function () { checkStripe(); });
     document.querySelectorAll("[data-days]").forEach(function (button) {

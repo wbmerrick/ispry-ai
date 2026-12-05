@@ -28,6 +28,13 @@
 .ops-note{color:var(--mut);font-size:14px}
 .ops-msg{margin:12px 0 0}
 .ops-msg.err{color:var(--red2)}
+.ops-field{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0}
+.ops-field input{flex:1 1 260px;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit}
+.ops-lab{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+.ops-lab h3{margin:0 0 8px;font-size:16px}
+.ops-lab label{display:flex;gap:10px;align-items:flex-start;margin:6px 0;font-size:14px;cursor:pointer}
+.ops-lab code{font-size:13px;color:var(--mut)}
+.ops-json{width:100%;min-height:120px;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -91,6 +98,19 @@
       <div class="ops-actions"><button class="btn btn-ghost" type="button" id="opsStripeBtn">Check Stripe setup</button></div>
       <p class="ops-msg" id="opsStripeMsg" role="status"></p>
       <ul class="ops-list" id="opsStripeList"></ul>
+      <h2>Lab codes</h2>
+      <p class="ops-note">Finds each lab's test codes for CMP, lipid panel, A1c, TSH, and CBC in Akute's catalog. Read-only: it does not place an order. Leave the box blank to use the lab already saved in Vercel.</p>
+      <div class="ops-field">
+        <input type="text" id="opsLabPerformer" placeholder="Lab performer ID from Akute (f-…)" autocomplete="off" spellcheck="false" aria-label="Lab performer ID from Akute">
+        <button class="btn btn-ghost" type="button" id="opsLabBtn">Find lab codes</button>
+      </div>
+      <p class="ops-msg" id="opsLabMsg" role="status"></p>
+      <div id="opsLabList"></div>
+      <div id="opsLabOut" hidden>
+        <p class="ops-note">Pick one code per test, then copy this into the Vercel setting <strong>AKUTE_LAB_PANELS</strong> (or send it to your developer).</p>
+        <textarea class="ops-json" id="opsLabJson" readonly aria-label="AKUTE_LAB_PANELS value"></textarea>
+        <div class="ops-actions"><button class="btn btn-ghost" type="button" id="opsLabCopy">Copy</button></div>
+      </div>
     </div>
   </article>
 </main>
@@ -120,6 +140,6 @@
 </footer>
 <script src="/vendor/supabase.min.js?v=20261128"></script>
 <script src="/legal.js?v=20261128"></script>
-<script src="/ops.js?v=20261205"></script>
+<script src="/ops.js?v=20261205b"></script>
 </body>
 </html>

@@ -3,6 +3,8 @@
 // It does not return names, emails, or clinical text.
 // GET /api/ops?check=stripe probes the Stripe key's permissions and the live
 // prices without moving money (see _lib/stripe-readiness.js).
+// GET /api/ops?check=lab_codes searches Akute's lab catalog for the curated
+// panels so the physician can pick AKUTE_LAB_PANELS (see _lib/lab-codes.js).
 
 import { originAllowed, rateLimit } from "./_lib/guard.js";
 import { sessionUser } from "./_lib/session.js";
@@ -10,6 +12,7 @@ import { alertRouteFailure } from "./_lib/alert.js";
 import { isPhysician } from "./_lib/refund.js";
 import { loadOpsSummary, summaryIsPublic, windowDays } from "./_lib/ops-metrics.js";
 import { checkStripeReadiness } from "./_lib/stripe-readiness.js";
+import { findLabCodes } from "./_lib/lab-codes.js";
 
 function json(res, code, obj) {
   res.statusCode = code;
@@ -41,6 +44,12 @@ export async function handleOps(req, res, deps = {}) {
     if (/[?&]check=stripe(?:&|$)/.test(String(req.url || ""))) {
       const stripe = await (deps.stripeCheck || checkStripeReadiness)({ env: deps.env, fetchImpl: deps.fetchImpl });
       return json(res, 200, { ok: true, stripe });
+    }
+
+    if (/[?&]check=lab_codes(?:&|$)/.test(String(req.url || ""))) {
+      const performer = new URL(String(req.url || "/"), "https://ispry.ai").searchParams.get("performer") || "";
+      const labs = await (deps.labCodes || findLabCodes)({ env: deps.env, fetchImpl: deps.fetchImpl, performer });
+      return json(res, 200, { ok: true, labs });
     }
 
     const loaded = await (deps.load || loadOpsSummary)({
