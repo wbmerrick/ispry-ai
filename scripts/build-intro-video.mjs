@@ -130,8 +130,9 @@ async function renderFrames(origin, manifest) {
   const html = template.replace("/*__FILM__*/", JSON.stringify(film));
   await writeFile(path.join(WORK, "stage.html"), html);
 
+  // ISPRY_CHROME_PATH points at a Chrome/Chromium binary when system Chrome is not installed.
   const browser = await chromium.launch({
-    channel: "chrome",
+    ...(process.env.ISPRY_CHROME_PATH ? { executablePath: process.env.ISPRY_CHROME_PATH } : { channel: "chrome" }),
     headless: true,
     args: ["--disable-dev-shm-usage", "--hide-scrollbars", "--font-render-hinting=medium"],
   });
@@ -429,11 +430,11 @@ async function validate(manifest, mp4, vttPath) {
   if (!hook || !/I Spry dot AI\b/.test(hook.say || "")) {
     throw new Error('The URL must be spoken as "I Spry dot AI" so the letters flow.');
   }
-  if (!/You can be seen now\./.test(hook.say || "")) {
-    throw new Error("The opener must say you can be seen now.");
+  if (!/Chat to be seen now/.test(hook.say || "")) {
+    throw new Error("The opener must say chat to be seen now.");
   }
-  if (!/AI intake chat to save time by skipping the drive and the waiting room/i.test(hook.say || "")) {
-    throw new Error("The opener must say the AI intake chat saves the drive and the waiting room.");
+  if (!/Skip the drive and the waiting room/i.test(hook.say || "")) {
+    throw new Error("The opener must say skip the drive and the waiting room.");
   }
   const end = manifest.scenes.find((scene) => scene.id === "end");
   if (!end || !/call 9 1 1\./.test(end.say || "")) {
@@ -471,7 +472,7 @@ async function main() {
   if (manifest.total > MAX_SECONDS) {
     throw new Error(`Narration is ${manifest.total}s. Cut words. Do not raise the voice speed.`);
   }
-  for (const id of ["hook", "spry", "price", "doctor", "end"]) {
+  for (const id of ["hook", "spry", "rx", "doctor", "end"]) {
     if (!manifest.scenes.some((scene) => scene.id === id)) throw new Error(`Missing scene ${id}`);
   }
 
@@ -480,7 +481,7 @@ async function main() {
   try {
     if (process.env.SPOT_PREVIEW === "1") {
       await renderFrames(origin, manifest);
-      const artifactDir = "/opt/cursor/artifacts";
+      const artifactDir = process.env.ISPRY_ARTIFACT_DIR || "/opt/cursor/artifacts";
       await mkdir(artifactDir, { recursive: true });
       for (const scene of manifest.scenes) {
         const from = path.join(WORK, "preview", `${scene.id}.jpg`);
@@ -505,7 +506,7 @@ async function main() {
     await patchHtml(manifest, dur);
     const checked = await validate(manifest, mp4, path.join(PUBLIC, "media", "how-ispry-works.vtt"));
     const tvLoud = await measureLoudness(tv);
-    const artifactDir = "/opt/cursor/artifacts";
+    const artifactDir = process.env.ISPRY_ARTIFACT_DIR || "/opt/cursor/artifacts";
     await mkdir(artifactDir, { recursive: true });
     const sheetOut = path.join(artifactDir, "ispry-tv-contact-sheet.png");
     const mp4Out = path.join(artifactDir, "how-ispry-works.mp4");

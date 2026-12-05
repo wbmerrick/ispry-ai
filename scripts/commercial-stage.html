@@ -84,7 +84,7 @@
   }
   #scene-end { align-items: center; padding-bottom: 0; }
   /* Keep the membership line above the browser's default caption band. */
-  #scene-price { padding-bottom: 240px; }
+  #scene-rx { padding-bottom: 240px; }
   .card {
     position: relative;
     width: 1120px;
@@ -145,6 +145,8 @@
     color: #C9CEDA;
   }
   .price-card { width: 1280px; }
+  #rx-card { width: 1480px; }
+  #rx-card .price-line-or { font-size: 46px; }
   .price-line {
     margin: 0;
     font: 800 88px/1.05 "Bricolage Grotesque", system-ui, sans-serif;
@@ -222,31 +224,31 @@
   <section class="scene" id="scene-hook">
     <div class="card hook-card" id="hook-card">
       <p class="hook-brand" id="hook-kicker">iSpry<span class="lime">.ai</span></p>
-      <h1 id="hook-title">You can be seen <span class="lime">now</span>.</h1>
-      <p class="hook-sub" id="hook-sub">Use the AI intake chat to save time by skipping the drive and the waiting room.</p>
+      <h1 id="hook-title">Chat to be seen <span class="lime">now</span>.</h1>
+      <p class="hook-sub" id="hook-sub">Skip the drive and the waiting room. No appointments necessary.</p>
     </div>
   </section>
 
   <section class="scene" id="scene-spry">
     <div class="card spry-card" id="spry-card">
-      <h1 id="spry-title">Our unique <span class="lime">AI intake</span><br>chats with you to create a summary<br>for your physician to review.</h1>
+      <h1 id="spry-title">Your chat goes <span class="lime">immediately</span><br>to one of our physicians, who will<br>customize a plan specifically for you.</h1>
     </div>
   </section>
 
-  <section class="scene" id="scene-price">
-    <div class="card price-card" id="price-card">
-      <p class="kicker" id="price-kicker">Cash pay</p>
-      <p class="price-line" id="price-visit-line"><span class="lime">$75</span> a visit</p>
-      <p class="price-line price-line-or" id="price-member-line">or <span class="lime">$125</span>/month for up to 3 visits</p>
+  <section class="scene" id="scene-rx">
+    <div class="card price-card" id="rx-card">
+      <p class="kicker" id="rx-kicker">Your pharmacy</p>
+      <p class="price-line" id="rx-line">Prescription sent<br>within <span class="lime">24 hours</span></p>
+      <p class="price-line price-line-or" id="rx-sub">to the pharmacy of your choice once your plan is approved</p>
     </div>
   </section>
 
   <section class="scene" id="scene-doctor">
     <div class="card doctor-card" id="doctor-card">
       <p class="kicker" id="doctor-kicker">Our physicians</p>
-      <p class="doctor-copy" id="doctor-line">iSpry's <span class="lime">AI intake</span> is available <span class="lime">24 hours a day, 7 days a week</span>.</p>
-      <p class="doctor-copy" id="doctor-same">Your concerns are addressed the <span class="lime">same day</span> they are submitted. No appointments necessary.</p>
-      <p class="doctor-copy" id="doctor-big">Each visit is addressed within <span class="lime">24 hours</span> of intake submission.</p>
+      <p class="doctor-copy" id="doctor-line">iSpry's unique <span class="lime">AI intake</span> is available <span class="lime">24 hours a day, 7 days a week</span>.</p>
+      <p class="doctor-copy" id="doctor-same">It lets our physicians <span class="lime">focus on your concerns</span>.</p>
+      <p class="doctor-copy" id="doctor-big">Each visit is addressed within <span class="lime">24 hours</span> of submission.</p>
     </div>
   </section>
 
@@ -343,10 +345,10 @@ function renderFrame(t) {
     } else if (scene.id === "spry") {
       enter(document.getElementById("spry-kicker"), local, 0.0, 0.16);
       enter(document.getElementById("spry-title"), local, 0.05, 0.22);
-    } else if (scene.id === "price") {
-      enter(document.getElementById("price-kicker"), local, 0.0, 0.14);
-      enter(document.getElementById("price-visit-line"), local, 0.04, 0.2);
-      enter(document.getElementById("price-member-line"), local, 0.12, 0.22);
+    } else if (scene.id === "rx") {
+      enter(document.getElementById("rx-kicker"), local, 0.0, 0.14);
+      enter(document.getElementById("rx-line"), local, 0.04, 0.2);
+      enter(document.getElementById("rx-sub"), local, 0.12, 0.22);
     } else if (scene.id === "doctor") {
       enter(document.getElementById("doctor-kicker"), local, 0.0, 0.16);
       enter(document.getElementById("doctor-line"), local, 0.05, 0.18);
