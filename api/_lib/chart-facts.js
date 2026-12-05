@@ -81,6 +81,16 @@ const FACT_KEYS = new Map([
   ["refill details", "refill"],
 ]);
 
+/**
+ * Where the patient wants a GLP-1 sent if the physician prescribes one.
+ * Patient preference only. The physician still chooses the medicine and the pharmacy.
+ */
+export const GLP1_PHARMACY_CHOICES = Object.freeze({
+  local: "Their preferred pharmacy listed below.",
+  maker: "The drug maker's self-pay pharmacy for the lowest cash price (LillyDirect for Zepbound or Foundayo; NovoCare Pharmacy for Wegovy). Both take e-prescriptions; cash only, insurance not used.",
+  not_sure: "Not sure. Discuss options with the patient.",
+});
+
 export function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -360,6 +370,7 @@ export function intakeChartSections({
   callbackWindow = "",
   pathway = "",
   kind = "",
+  glp1Pharmacy = "",
 } = {}) {
   const facts = labeledFacts(summary);
   const allergyText = normalizeAllergies(allergies) || facts.allergies || "Not recorded — confirm before prescribing.";
@@ -418,6 +429,9 @@ export function intakeChartSections({
   push(context, "Last visit or labs", facts.labs || "Not recorded.");
   push(context, "Chief concern (patient's words)", chiefConcernExcerpt({ summary, intakeText }) || "Not recorded.");
   push(context, "Preferred pharmacy", pharmacyBits.join(", ") || "Not recorded.");
+  if (which === "weight-loss") {
+    push(context, "GLP-1 pharmacy preference", GLP1_PHARMACY_CHOICES[glp1Pharmacy] || "Not recorded.");
+  }
   push(context, "Best callback phone", callback || "Not recorded.");
   push(context, "Best time to call", when || "Not recorded.");
 

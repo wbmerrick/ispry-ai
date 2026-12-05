@@ -27,7 +27,7 @@ import { alertRouteFailure } from "./_lib/alert.js";
 import { handoffPriority, redFlagChartLine, redFlagPatientMessage } from "./_lib/red-flags.js";
 import { spryTaskMetaLine } from "./spry.js";
 import { fitTaskDescription, loadMedicationHistory, MED_HISTORY_UNAVAILABLE, medHistoryEnabled } from "./_lib/med-history.js";
-import { chartFactError, intakeChartSections, screenForFiling } from "./_lib/chart-facts.js";
+import { chartFactError, intakeChartSections, screenForFiling, GLP1_PHARMACY_CHOICES } from "./_lib/chart-facts.js";
 
 const BASE = process.env.AKUTE_BASE_URL || "https://api.akutehealth.com/v1";
 const CAP = Number(process.env.VISIT_CAP || 3);
@@ -194,6 +194,7 @@ export default async function handler(req, res) {
   const pharmacyName = clean(b.pharmacy_name, 120);
   const pharmacyCity = clean(b.pharmacy_city, 120);
   const pharmacyPhone = clean(b.pharmacy_phone, 20).replace(/\D/g, "").slice(-10);
+  const glp1Pharmacy = Object.hasOwn(GLP1_PHARMACY_CHOICES, b.glp1_pharmacy) ? b.glp1_pharmacy : "";
   const callbackWindow = ["morning", "afternoon", "evening", "anytime"].includes(b.callback_window)
     ? b.callback_window
     : "";
@@ -384,6 +385,7 @@ export default async function handler(req, res) {
       callbackWindow,
       pathway,
       kind,
+      glp1Pharmacy,
     });
     const titleFlag = flags.outcome === "urgent" ? " — URGENT RED FLAG" : flags.outcome === "advisory" ? " — RED FLAG" : "";
     const title = `iSpry intake review${pathway ? ` — ${pathway}` : ""}${problem ? ` — ${problem}` : ""}${urgency === "same-day" ? " — SAME DAY" : ""}${titleFlag}${overCap ? " — OVER 3-VISIT CAP" : ""}`;

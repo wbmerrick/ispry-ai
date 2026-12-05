@@ -993,6 +993,14 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         '<label class="f">Pharmacy city or address<input type="text" name="pharmacy_city" autocomplete="address-level2" maxlength="120"></label>' +
         '<label class="f">Pharmacy phone<input type="tel" name="pharmacy_phone" autocomplete="tel" inputmode="tel" maxlength="20"></label>' +
       '</div>' +
+      '<label class="f glp1-pharm-wrap" hidden>If your physician prescribes a GLP-1, where should it go?' +
+        '<select name="glp1_pharmacy"><option value="">Select</option>' +
+          '<option value="local">My pharmacy above</option>' +
+          '<option value="maker">The drug maker\'s pharmacy, for the lowest cash price</option>' +
+          '<option value="not_sure">Not sure, talk with me</option>' +
+        '</select>' +
+        '<span class="note">Lilly (Zepbound) and Novo Nordisk (Wegovy) sell some GLP-1 medicines for cash through their own pharmacies and ship them to you. Their prices are often lower than a retail cash price. Insurance is not used there. Your physician still decides whether a GLP-1 is right for you. <a href="/weight-loss-tennessee.html#glp1-pharmacy" target="_blank" rel="noopener">How this works</a></span>' +
+      '</label>' +
       '<label class="hp" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>' +
       '<label class="chk"><input type="checkbox" name="in_tennessee" required><span>I will be physically located in Tennessee during my visit.</span></label>' +
       '<label class="chk"><input type="checkbox" name="consent" required><span>I have read the <a href="/telehealth-consent.html" target="_blank" rel="noopener">Telehealth informed consent</a> and consent to receive care by Telehealth from the iSpry medical practice. I have also read the <a href="/terms.html" target="_blank" rel="noopener">terms</a> and the <a href="/npp.html" target="_blank" rel="noopener">Notice of Privacy Practices</a>, and I understand iSpry is not for emergencies.</span></label>' +
@@ -1086,6 +1094,20 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
       return false;
     }
     var prescribe = visitMayPrescribe(pathwayId, clean);
+    // Weight-loss visits ask where a GLP-1 should go. Keep in sync with safetyPathway in chart-facts.
+    function visitIsWeightLoss(pathwayId, summary){
+      if (pathwayId === "weight-loss") return true;
+      var lines = String(summary || "").split(/\n+/).filter(function(l){
+        return /^\s*(?:[-*•]\s*|\d+[.)]\s*)?(?:\*\*|__)?(?:Problem|Most likely):/i.test(l);
+      });
+      var landed = lines.length ? lines[lines.length - 1] : "";
+      return /\b(weight[- ]?(loss|management)|obes\w*|overweight|glp-?1|semaglutide|tirzepatide|wegovy|zepbound|ozempic|mounjaro)\b/i.test(landed);
+    }
+    var glp1Wrap = f.querySelector(".glp1-pharm-wrap");
+    if (glp1Wrap && visitIsWeightLoss(pathwayId, clean)) {
+      glp1Wrap.hidden = false;
+      f.glp1_pharmacy.required = true;
+    }
     ["pharmacy_name", "pharmacy_city", "pharmacy_phone"].forEach(function(name){
       f[name].required = prescribe;
     });
@@ -1112,6 +1134,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
         pregnancy: fd.get("pregnancy") || "",
         pharmacy_name: fd.get("pharmacy_name"), pharmacy_city: fd.get("pharmacy_city"),
         pharmacy_phone: fd.get("pharmacy_phone"), callback_window: fd.get("callback_window"),
+        glp1_pharmacy: fd.get("glp1_pharmacy") || "",
         in_tennessee: !!fd.get("in_tennessee"), consent: !!fd.get("consent"), sms_opt_in: !!fd.get("sms_opt_in"),
         summary: clean,
         intake_text: history.filter(function(m){ return m.role === "user"; }).map(function(m){ return m.content; }).join("\n").slice(0, 6000),
