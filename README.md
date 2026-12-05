@@ -57,7 +57,7 @@ Turnstile (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) is a separate bot check
 
 Join / pricing CTAs open the Stripe Payment Link directly:
 
-`https://buy.stripe.com/4gM7sNehu4CUcef1PL7Zu01`
+`https://buy.stripe.com/9B65kF3CQ7P65PR51X7Zu05`
 
 `GET /api/checkout` returns that URL plus the customer-portal login link. `STRIPE_CHECKOUT_URL` / `STRIPE_PORTAL_URL` may override them but must stay on `buy.stripe.com`, `checkout.stripe.com` or `billing.stripe.com`; anything else is ignored.
 
@@ -88,7 +88,7 @@ Signed-in page for patients, linked as **My care** from the header chip and foot
 
 Stripe is the membership record (who is paid up). Akute is the chart. They are linked by `api/stripe-webhook.js`:
 
-- Stripe objects: product `iSpry Membership` (`prod_VRBCyeljETgFAS`), price `price_1UQIqYPVEdwiKcT6jkiyd9jb` (created at $100/month; confirm in Stripe that the live Payment Link now charges $125), Payment Link `plink_1UQIqwPVEdwiKcT6MhstbCr2`, customer portal `bpc_1UQIs8PVEdwiKcT6Bt7S8cOc` (card update, receipts, cancel at period end), webhook endpoint `we_1UQIsYPVEdwiKcT63BEY9lgm` → `https://ispry.ai/api/stripe-webhook`.
+- Stripe objects: product `iSpry Membership` (`prod_VRBCyeljETgFAS`). New members: price `price_1UjQt4PVEdwiKcT6o6TO3f8A` ($125/month), Payment Link `plink_1UjQt9PVEdwiKcT6KNv5brFZ` (Dec 5, 2026). Grandfathered members stay on price `price_1UQIqYPVEdwiKcT6jkiyd9jb` ($100/month); its Payment Link `plink_1UQIqwPVEdwiKcT6MhstbCr2` is still active but no longer linked from the site. Customer portal `bpc_1UQIs8PVEdwiKcT6Bt7S8cOc` (card update, receipts, cancel at period end), webhook endpoint `we_1UQIsYPVEdwiKcT63BEY9lgm` → `https://ispry.ai/api/stripe-webhook`.
 - On `checkout.session.completed` the webhook copies the Akute patient id onto the Subscription and Customer metadata, then creates an Akute **task** on that patient: "iSpry membership ACTIVE — paid via Stripe". A one-time Checkout (`mode=payment`) with an unpaid manual capture is the "one-time visit AUTHORIZED" task, not a membership. A Checkout that is already paid is the "one-time visit PAID" task.
 - On `customer.subscription.updated` (status change or cancel scheduled), `customer.subscription.deleted`, and `invoice.payment_failed` it creates the matching task (inactive / cancel-scheduled / payment-failed, p1 when care should be held) and writes the subscription status to `ispry_memberships`. `invoice.payment_failed` on a subscription sets `past_due`. `invoice.paid` on a subscription (add this event on the existing Stripe webhook endpoint) sets the status back to `active` and does not create a task. A one-time visit payment does not mark anyone as a member.
 - On `charge.refunded` and `charge.dispute.created` it creates a refund or dispute task and emails the physician the same no-identifier heads-up. A dispute asks the office to hold non-urgent care. A refund does not by itself cancel a subscription or change `ispry_memberships`. `charge.refunded` also reconciles `ispry_requests` when the charge matches a recorded visit. The condition is never copied out of Stripe metadata or dispute evidence.
@@ -136,7 +136,7 @@ Physician lab orders use the same Akute key and user id. The physician chooses a
 - optional `SUPABASE_URL`, `SUPABASE_ANON_KEY` for the account gate
 - `STRIPE_WEBHOOK_SECRET` (Stripe → Developers → Webhooks → the ispry.ai endpoint → Reveal signing secret) — required for `/api/stripe-webhook`
 - `STRIPE_SECRET_KEY` (a restricted key with Subscriptions: write, Customers: write, Checkout Sessions: write, PaymentIntents: write, and Refunds: write) — lets the webhook store the Akute patient id on the subscription, authorize and later capture or void a $75 visit, and refund a visit that was already captured; without it, later events fall back to email matching and the refund or void is reported to the physician instead of issued
-- optional `STRIPE_MEMBERSHIP_PRICE_ID` (default `price_1UQIqYPVEdwiKcT6jkiyd9jb`) — the price the physician Stripe setup check expects to be $125/month (`GET /api/ops?check=stripe`, see `docs/ops-metrics.md`)
+- optional `STRIPE_MEMBERSHIP_PRICE_ID` (default `price_1UjQt4PVEdwiKcT6o6TO3f8A`) — the price the physician Stripe setup check expects to be $125/month (`GET /api/ops?check=stripe`, see `docs/ops-metrics.md`)
 - optional `STRIPE_CHECKOUT_URL`, `STRIPE_PORTAL_URL`, `STRIPE_VISIT_URL` (one-time $75 Payment Link: automatic fallback when authorization cannot start, and the only visit checkout when `STRIPE_VISIT_USE_PAYMENT_LINK=1`), optional `STRIPE_VISIT_PRICE_ID`
 - optional `RESEND_API_KEY` + `NOTIFY_TO` (+ `NOTIFY_FROM` once the ispry.ai domain is verified in Resend) — emails the physician a no-identifier heads-up when an intake task or membership event lands in Akute
 - `CRON_SECRET`, `AKUTE_WEBHOOK_SECRET`, and the review-queue migration — stale-review alerts and PHI-free patient status mail. Setup: [`docs/care-status.md`](docs/care-status.md)
