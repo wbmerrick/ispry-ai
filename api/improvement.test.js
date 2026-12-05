@@ -263,7 +263,7 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
   assert.match(home, /Account\. Chat\. Doctor\. Pharmacy\./);
   assert.match(home, /step-t">Create your account<\/span>/);
   assert.match(home, /step-t">Chat with Spry<\/span>/);
-  assert.match(home, /step-t">Summary to your physician<\/span>/);
+  assert.match(home, /step-t">Your chat summary is sent to your physician<\/span>/);
   assert.match(home, /step-t">Doctor decides — Rx to your pharmacy<\/span>/);
   assert.match(home, /--acc-hero:#D7FF3F/);
   assert.match(home, /\.hero-sub-accent\{color:var\(--acc-hero\)\}/);
