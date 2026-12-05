@@ -16,40 +16,41 @@
 # soft paper wash, site type, and a clean card per beat. No physician name,
 # license number, NPI, photo, or practice entity. Do not say "not a diagnosis".
 #
-# On-screen type stays inside these facts: the AI intake chat saves the
-# drive and the waiting room and creates a summary for the physician,
-# $75 a visit or $125 a month for up to 3 visits, physicians address
-# concerns the same day, no appointments, within 24 hours of intake,
-# ispry.ai, in an emergency call 911.
+# On-screen type stays inside these facts: skip the drive and the waiting
+# room, no appointments, chat to be seen now, the chat goes to one of our
+# physicians who customizes a plan, an approved prescription goes to the
+# patient's pharmacy within 24 hours, the AI intake runs 24/7, each visit
+# is addressed within 24 hours of submission, $75 a visit or $125 a month
+# for up to 3 visits (end card only), ispry.ai, in an emergency call 911.
 #
 # Music is an original bed synthesized in scripts/intro_tts.py.
 # No third-party recording. No royalty.
 
 [hook]
 KICKER: iSpry.ai
-CAPTION: You can be seen now.
+CAPTION: Chat to be seen now.
 # "I Spry" is "eye spry". The card shows the same three ideas.
-SAY: I Spry dot AI. You can be seen now. Use the AI intake chat to save time by skipping the drive and the waiting room.
-iSpry.ai. You can be seen now. Use the AI intake chat to save time by skipping the drive and the waiting room.
+SAY: I Spry dot AI. Skip the drive and the waiting room! No appointments necessary. Chat to be seen now!
+iSpry.ai. Skip the drive and the waiting room! No appointments necessary. Chat to be seen NOW!
 
 [spry]
-KICKER: AI intake
-CAPTION: A summary for your physician to review
-SAY: Our unique AI intake chats with you to create a summary for your physician to review.
-Our unique AI intake chats with you to create a summary for your physician to review.
+KICKER: Your physician
+CAPTION: A plan made for you
+SAY: Your chat conversation is immediately sent to one of our physicians, who will customize a plan specifically for you.
+Your chat conversation is immediately sent to one of our physicians who will customize a plan specifically for you.
 
-[price]
-KICKER: Cash pay
-CAPTION: $75 a visit · or $125/month for up to 3 visits
-Seventy-five dollars a visit, or one hundred twenty-five dollars a month for up to three visits.
+[rx]
+KICKER: Your pharmacy
+CAPTION: Prescription sent within 24 hours
+SAY: Once your treatment plan is approved, your prescription will be sent to the pharmacy of your choice within 24 hours.
+Once your treatment plan is approved, your prescription will be sent to the pharmacy of your choice within 24 hours.
 
 [doctor]
-KICKER: Our physicians
-CAPTION: 24 hours a day, 7 days a week
-# "I Spry's" is spoken "eye sprize". SAY uses "I Spry AI" so it stays "eye spry".
-# The comma after "week" is the breath before "our physicians".
-SAY: Since I Spry AI intake is available 24 hours a day, seven days a week, our physicians are able to address your concerns the same day they are submitted. No appointments necessary. Each visit is addressed within 24 hours of intake submission.
-Since iSpry's AI intake is available 24 hours a day, seven days a week, our physicians are able to address your concerns the same day they are submitted. No appointments necessary. Each visit is addressed within 24 hours of intake submission.
+KICKER: Available 24/7
+CAPTION: Each visit addressed within 24 hours
+# "I Spry's" is spoken "eye sprize" (the possessive), not "surprise".
+SAY: I Spry's unique AI intake is available 24 hours a day, seven days a week, and it allows our physicians to focus on your concerns, with each visit being addressed within 24 hours of submission.
+iSpry's unique AI intake is available 24 hours a day, 7 days a week, and it allows our physicians to focus on your concerns with each visit being addressed within 24 hours of submission.
 
 [end]
 KICKER: ispry.ai
