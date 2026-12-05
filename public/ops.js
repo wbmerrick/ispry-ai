@@ -89,7 +89,65 @@
     paint(data);
   }
 
+  var PRICE_LABEL = {
+    ok: "correct",
+    inline: "set in code",
+    wrong_amount: "WRONG AMOUNT",
+    wrong_interval: "WRONG INTERVAL",
+    inactive: "INACTIVE",
+    not_found: "NOT FOUND",
+    no_permission: "key cannot read prices",
+    unknown: "could not check",
+  };
+  var PERM_LABEL = { ok: "OK", missing: "MISSING", invalid_key: "KEY REJECTED", unknown: "could not check" };
+
+  function li(list, line) {
+    var item = document.createElement("li");
+    item.textContent = line;
+    list.appendChild(item);
+  }
+
+  function priceLine(label, p) {
+    if (!p) return label + ": not checked";
+    var amt = p.amount_usd === null || p.amount_usd === undefined ? "" : " $" + num(p.amount_usd) + (p.interval ? "/" + p.interval : "");
+    return label + amt + " — " + (PRICE_LABEL[p.status] || p.status);
+  }
+
+  async function checkStripe() {
+    var list = $("opsStripeList");
+    list.textContent = "";
+    text("opsStripeMsg", "Checking Stripe…");
+    var session = await sb.auth.getSession();
+    var fresh = session && session.data && session.data.session;
+    if (!fresh || !fresh.access_token) return signedOut();
+    var response;
+    try {
+      response = await fetch("/api/ops?check=stripe", {
+        headers: { Accept: "application/json", Authorization: "Bearer " + fresh.access_token },
+      });
+    } catch (e) { response = null; }
+    if (!response || !response.ok) {
+      text("opsStripeMsg", "The Stripe check is unavailable right now.");
+      return;
+    }
+    var data = (await response.json()).stripe || {};
+    if (!data.key_configured) {
+      text("opsStripeMsg", "STRIPE_SECRET_KEY is not set in Vercel.");
+      return;
+    }
+    text("opsStripeMsg", data.ready ? "Stripe is ready." : "Stripe needs attention. See the items below.");
+    li(list, "Key: " + data.key_mode + " " + data.key_kind + (data.key_mode === "live" ? "" : " — production needs a live key"));
+    li(list, "Webhook signing secret: " + (data.webhook_secret_configured ? "set" : "NOT SET"));
+    (data.permissions || []).forEach(function (p) {
+      li(list, (PERM_LABEL[p.status] || p.status) + " — " + p.need);
+    });
+    li(list, priceLine("Membership price", data.membership_price));
+    li(list, priceLine("Visit price", data.visit_price));
+  }
+
   async function init() {
+    var stripeBtn = $("opsStripeBtn");
+    if (stripeBtn) stripeBtn.addEventListener("click", function () { checkStripe(); });
     document.querySelectorAll("[data-days]").forEach(function (button) {
       button.addEventListener("click", function () {
         days = Number(button.getAttribute("data-days")) || 30;

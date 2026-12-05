@@ -23,3 +23,12 @@ The page is `noindex` and disallowed in `robots.txt`. The same session rules as 
 Each query reads at most 1,000 rows. `truncated` is true when any of those queries hit that cap, including usage and alert events.
 
 `ispry_ops_events` is created by `supabase/migrations/20261128210000_ispry_visit_authorization.sql`. Service role only. A missing usage or events table leaves those counts null and still returns the request counts when `ispry_requests` and `ispry_review_queue` are readable.
+
+## Stripe setup check
+
+`GET /api/ops?check=stripe` (same physician session rule), or **Check Stripe setup** on `/ops.html`, answers two setup questions without moving money:
+
+1. **Does the Stripe key have the permissions the site needs?** It probes Customers read/write, Subscriptions read/write, Checkout Sessions write, PaymentIntents write, and Refunds write. Write probes call update/cancel/expire on ids that cannot exist (`…ispry_readiness_probe`) with an empty body. A permitted key gets `404` (reported `ok`); a missing permission gets `403` (reported `missing`). Nothing is created, charged, captured, or refunded.
+2. **Are the prices right?** The membership price (`STRIPE_MEMBERSHIP_PRICE_ID`, default `price_1UQIqYPVEdwiKcT6jkiyd9jb`) must be active, $125, monthly. If `STRIPE_VISIT_PRICE_ID` is set, it must be active, $75, one-time; otherwise the visit uses the $75 amount set in code (`inline`). Reading a price needs Prices: Read on the key; without it the result is `no_permission`.
+
+`ready` is true only when every permission is `ok`, both prices pass, the webhook signing secret is set, and the key is a live key. The response has the key mode (`live`/`test`) and kind (`restricted`/`secret`), never the key itself, and no patient data.
