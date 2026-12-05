@@ -14,7 +14,7 @@ const STRIPE_API = "https://api.stripe.com/v1";
 const PROBE_TIMEOUT_MS = 5000;
 
 /** The live membership price (created at $100; the site now charges $125). */
-export const MEMBERSHIP_PRICE_ID_DEFAULT = "price_1UQIqYPVEdwiKcT6jkiyd9jb";
+export const MEMBERSHIP_PRICE_ID_DEFAULT = "price_1UjQt4PVEdwiKcT6o6TO3f8A";
 export const MEMBERSHIP_PRICE_CENTS = 12500;
 
 const PRICE_RE = /^price_[A-Za-z0-9]{1,80}$/;

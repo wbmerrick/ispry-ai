@@ -7,7 +7,7 @@ import { originAllowed, rateLimit, safeStripeUrl } from "./_lib/guard.js";
 import { alertRouteFailure } from "./_lib/alert.js";
 import { VISIT_PRICE_CENTS, visitUsesPaymentLink } from "./_lib/visit-checkout.js";
 
-export const DEFAULT_CHECKOUT = "https://buy.stripe.com/4gM7sNehu4CUcef1PL7Zu01";
+export const DEFAULT_CHECKOUT = "https://buy.stripe.com/9B65kF3CQ7P65PR51X7Zu05";
 export const DEFAULT_PORTAL = "https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00";
 
 export function checkoutUrl() {

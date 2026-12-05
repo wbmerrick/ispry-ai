@@ -1,7 +1,7 @@
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 (function(){
   // Stripe-hosted membership checkout + self-service portal. /api/checkout may override (Stripe hosts only).
-  var CHECKOUT_URL = "https://buy.stripe.com/4gM7sNehu4CUcef1PL7Zu01";
+  var CHECKOUT_URL = "https://buy.stripe.com/9B65kF3CQ7P65PR51X7Zu05";
   var VISIT_URL = "";
   var PORTAL_URL = "https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00";
   var CHECKOUT_PLAN_KEY = "ispry_checkout_plan";
