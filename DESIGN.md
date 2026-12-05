@@ -61,7 +61,7 @@ Persuade-mode marketing + intake for physician-led Tennessee telehealth. Brand f
 
 - **Hero photograph** (`/media/hero-*.avif`) with an ink readability wash so type stays AA — no lime radial, no grain overlay
 - **Acid lime** (`#D7FF3F`) for brand `.ai`, primary buttons, membership fill, and focus borders only
-- **Mark:** soft medical cross in the lime tile
+- **Mark:** eight-ray spark in the lime tile (restored Dec 5, 2026; the Dec 4 medical cross was reverted)
 - **Display:** Bricolage Grotesque 800; body IBM Plex Sans; labels IBM Plex Mono uppercase
 - **Depth:** one soft shadow on the composer — no glow stacks
 - **Motion:** short hero fade-in; logo mark + lime period settle; composer focus lift; section reveal on scroll; respect `prefers-reduced-motion`
