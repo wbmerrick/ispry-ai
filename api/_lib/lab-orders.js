@@ -65,7 +65,7 @@ function statusToken(raw) {
   return String(raw || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
 }
 
-function procedureOf(raw) {
+export function procedureOf(raw) {
   if (!raw || typeof raw !== "object") return null;
   const system = String(raw.system || "");
   const code = String(raw.code || "");

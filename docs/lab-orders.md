@@ -86,7 +86,9 @@ Set these in the Vercel project (Production, and Preview if you exercise a previ
 
 ### Panel JSON
 
-Search once per lab, then paste the objects Akute returns. Example for the staging Labcorp organization (this code is theirs, for the shape; replace it with the procedures for the production performer id):
+Easiest way: sign in as the physician, open `/ops.html`, and use **Lab codes**. Enter the performer id from Akute support (or leave it blank to use `AKUTE_LAB_PERFORMER_ID`) and press **Find lab codes**. The server searches Akute's catalog (`GET /v1/procedures`) for each panel with `AKUTE_API_KEY`, so the key never reaches the browser. Pick one code per test and copy the generated JSON into `AKUTE_LAB_PANELS`. It is read-only and places no order. The route is `GET /api/ops?check=lab_codes[&performer=f-…]`, physician-only, and returns catalog entries (system, code, display) only. Entries that `POST /api/lab-orders` would refuse are left out.
+
+By hand: search once per lab, then paste the objects Akute returns. Example for the staging Labcorp organization (this code is theirs, for the shape; replace it with the procedures for the production performer id):
 
 ```bash
 curl -sS -H "X-API-Key: $AKUTE_API_KEY" \
