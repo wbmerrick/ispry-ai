@@ -43,7 +43,7 @@ export function patientPaymentCopy({ plan, amount, stage } = {}) {
         ? "iSpry payment received — visit"
         : "iSpry payment received";
   const what = kind === "membership"
-    ? "This confirms your iSpry membership payment of $125 a month. It renews until you cancel. You can cancel from the billing page linked in My care. There is no partial-month refund."
+    ? "This confirms your iSpry membership payment. It renews monthly at the same price until you cancel. You can cancel from the billing page linked in My care. There is no partial-month refund."
     : authorized
       ? "Your card is authorized for the $75 one-time visit. iSpry charges that amount only after your physician accepts the request. If the request is found ineligible before that charge, the authorization is released and you are not charged. Nothing renews."
       : kind === "visit"
@@ -114,7 +114,7 @@ export function patientRefundCopy() {
     "Your iSpry visit fee refund was issued. Stripe will show it on the card that paid the $75 visit.",
     "This email does not include your symptoms or why the visit was refunded.",
     "Pharmacy and lab charges are separate and are not part of this refund.",
-    "An included membership visit does not refund the $125 membership.",
+    "An included membership visit does not refund the membership.",
     "Questions: call or text (731) 415-0724.",
     "iSpry is not for emergencies. Call 911, or call or text 988 if you are in crisis.",
   ].join("\n\n");
@@ -128,7 +128,7 @@ export function patientVoidCopy() {
     "The $75 visit authorization was released. You were not charged.",
     "If the request is found ineligible before that charge, the authorization is released and you are not charged.",
     "You get a full refund of the iSpry visit fee as soon as the request is found ineligible for this service, for example if your iSpry physician decides Telehealth is not right for it. That refund is the $75 one-time visit. This request was not charged.",
-    "An included membership visit does not refund the $125 membership.",
+    "An included membership visit does not refund the membership.",
     "This email does not include your symptoms.",
     "Questions: call or text (731) 415-0724.",
     "iSpry is not for emergencies. Call 911, or call or text 988 if you are in crisis.",

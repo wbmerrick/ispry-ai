@@ -76,7 +76,7 @@
     var when = prettyDate(m.date);
     if (m.status === "active") {
       status.textContent = "Active";
-      text("mMemSub", "$125 a month" + (when ? ". Renews " + when + "." : "."));
+      text("mMemSub", when ? "Renews " + when + "." : "Renews monthly.");
       if (portal) actions.appendChild(action("Manage billing", portal, true));
     } else if (m.status === "canceling") {
       status.textContent = "Ending";
