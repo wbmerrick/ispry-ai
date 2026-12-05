@@ -5,7 +5,7 @@
 
 import { originAllowed, rateLimit, safeStripeUrl } from "./_lib/guard.js";
 import { alertRouteFailure } from "./_lib/alert.js";
-import { visitUsesPaymentLink } from "./_lib/visit-checkout.js";
+import { VISIT_PRICE_CENTS, visitUsesPaymentLink } from "./_lib/visit-checkout.js";
 
 export const DEFAULT_CHECKOUT = "https://buy.stripe.com/4gM7sNehu4CUcef1PL7Zu01";
 export const DEFAULT_PORTAL = "https://billing.stripe.com/p/login/28EfZjb5i0mEa679id7Zu00";
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
       portal_url: portalUrl(),
       visit_mode: mode,
       visit_url: visit || null,
-      visit_price_usd: 49,
+      visit_price_usd: VISIT_PRICE_CENTS / 100,
     });
   } catch (e) {
     console.error("checkout:", e?.name || "Error");
