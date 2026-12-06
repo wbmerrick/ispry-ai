@@ -9,6 +9,7 @@
   global.va = global.va || function () { (global.vaq = global.vaq || []).push(arguments); };
   function trackAcct(name, props) {
     try { if (global.va) global.va("event", { name: name, data: props || {} }); } catch (e) {}
+    try { (global.ispryq = global.ispryq || []).push(name); } catch (e) {}
   }
 
   var STORAGE_KEY = "ispry_account_v1";

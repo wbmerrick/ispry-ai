@@ -54,6 +54,7 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
   // Vercel Web Analytics custom events (no identifiers, ever). Silent when analytics is off.
   function track(name, props){
     try { if (window.va) window.va("event", { name: name, data: props || {} }); } catch (e) {}
+    try { (window.ispryq = window.ispryq || []).push(name); } catch (e) {}
   }
   var VISIT_HINT = "You're starting a $75 one-time visit. Create or sign in to your account, then describe the one problem. Telehealth consent comes before payment. Your card is authorized for $75, and iSpry charges it only after your physician accepts the request. You can upgrade to membership later.";
   var MEMBER_HINT = "You're starting a $125/month membership. Create or sign in, tell Spry what's going on, and confirm Telehealth consent. Payment opens only after that.";
