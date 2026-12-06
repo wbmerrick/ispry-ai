@@ -324,6 +324,10 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
     ed: "Erectile dysfunction",
     "hair-loss": "Hair loss",
     "weight-loss": "Weight loss",
+    "pink-eye": "Pink eye or a red, itchy eye",
+    yeast: "Vaginal yeast infection symptoms",
+    allergies: "Seasonal allergies",
+    "cold-sores": "Cold sore",
     refill: "Refill a medication.",
     sick: "Sick - need care today."
   };
