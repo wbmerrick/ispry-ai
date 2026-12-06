@@ -13,3 +13,4 @@ Thumbs.db
 # Impeccable engine binary (reinstall via: npx impeccable install)
 .github/skills/impeccable/scripts/bin/
 .impeccable/
+dist-free/
