@@ -3,6 +3,7 @@
 // It never copies an email, a name, or free text.
 
 import { supabaseConfig } from "../auth-config.js";
+import { summarizeSources } from "./attribution.js";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = new Set(["queued", "reviewed", "closed"]);
@@ -172,7 +173,7 @@ export async function loadOpsSummary({ now = Date.now(), days = 30, env, fetchIm
   const window = windowDays(days);
   const since = encodeURIComponent(sinceIso(now, window));
   const opts = { env, fetchImpl };
-  const [queue, requests, usage, events] = await Promise.all([
+  const [queue, requests, usage, events, sources] = await Promise.all([
     restGet(
       `ispry_review_queue?submitted_at=gte.${since}&select=submitted_at,reviewed_at,status&order=submitted_at.asc&limit=1000`,
       opts,
@@ -187,6 +188,10 @@ export async function loadOpsSummary({ now = Date.now(), days = 30, env, fetchIm
     ),
     restGet(
       `ispry_ops_events?created_at=gte.${since}&select=kind,created_at&order=created_at.asc&limit=1000`,
+      opts,
+    ),
+    restGet(
+      `ispry_source_daily?day=gte.${since.slice(0, 10)}&select=day,source,stage,count&limit=1000`,
       opts,
     ),
   ]);
@@ -208,6 +213,8 @@ export async function loadOpsSummary({ now = Date.now(), days = 30, env, fetchIm
     now,
     days: window,
   });
+  // Tracked-link counts. null when the table is not there yet (migration not applied).
+  summary.sources = sources.ok ? summarizeSources(sources.data, since.slice(0, 10)) : null;
   if (!summaryIsPublic(summary)) return { ok: false, reason: "unsafe_summary" };
   summary.truncated = [queue, requests, usage, events].some((result) => result.ok && result.data.length >= 1000);
   if (!usage.ok) summary.funnel.spry_calls = null;

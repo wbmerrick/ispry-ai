@@ -29,6 +29,8 @@
 .ops-msg{margin:12px 0 0}
 .ops-msg.err{color:var(--red2)}
 .ops-field{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0}
+.ops-field select{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit}
+.ops-field select option{color:#000}
 .ops-field input{flex:1 1 260px;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit}
 .ops-lab{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
 .ops-lab h3{margin:0 0 8px;font-size:16px}
@@ -37,6 +39,7 @@
 .ops-json{width:100%;min-height:120px;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
 </style>
 <script defer src="/_vercel/insights/script.js"></script>
+<script defer src="/src.js?v=20261206"></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -93,6 +96,28 @@
       </table>
       <p class="ops-note" id="opsEmpty" hidden>No requests in this window.</p>
       <p class="ops-msg" id="opsMsg" role="status"></p>
+      <h2>Where patients come from</h2>
+      <p class="ops-note">Counts from tracked links, in this window. Each step is counted once per browser per day. Visits with no tracked link are not counted here.</p>
+      <div style="overflow-x:auto">
+      <table class="ops-table">
+        <thead><tr><th>Source</th><th>Visits</th><th>Chats</th><th>Accounts</th><th>Intakes</th><th>Checkouts</th><th>Paid</th></tr></thead>
+        <tbody id="opsSources"></tbody>
+      </table>
+      </div>
+      <p class="ops-note" id="opsSourcesEmpty" hidden>No tracked-link visits in this window yet.</p>
+      <h3>Make a tracked link</h3>
+      <div class="ops-field">
+        <select id="opsLinkSource" aria-label="Where the link will be posted">
+          <option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option>
+          <option value="youtube">YouTube</option><option value="gbp">Google Business Profile</option><option value="nextdoor">Nextdoor</option>
+          <option value="news">News story</option><option value="radio">Radio</option><option value="flyer">Flyer</option>
+          <option value="card">Business card</option><option value="employer">Employer</option><option value="email">Email</option>
+          <option value="sms">Text message</option><option value="referral">Word of mouth</option><option value="event">Event</option>
+          <option value="x">X</option><option value="linkedin">LinkedIn</option><option value="reddit">Reddit</option>
+        </select>
+        <input type="text" id="opsLinkOut" readonly aria-label="Tracked link" value="https://ispry.ai/?src=tiktok">
+        <button class="btn btn-ghost" type="button" id="opsLinkCopy">Copy</button>
+      </div>
       <h2>Stripe setup</h2>
       <p class="ops-note">Checks the Stripe key's permissions and the live prices. It does not charge, refund, or change anything.</p>
       <div class="ops-actions"><button class="btn btn-ghost" type="button" id="opsStripeBtn">Check Stripe setup</button></div>
@@ -140,6 +165,6 @@
 </footer>
 <script src="/vendor/supabase.min.js?v=20261128"></script>
 <script src="/legal.js?v=20261128"></script>
-<script src="/ops.js?v=20261205b"></script>
+<script src="/ops.js?v=20261206"></script>
 </body>
 </html>

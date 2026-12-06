@@ -51,6 +51,47 @@
     });
     show($("opsEmpty"), rows.length === 0);
     text("opsMsg", data.truncated ? "This window was capped at 1,000 rows." : "");
+    paintSources(data.sources);
+  }
+
+  var SOURCE_STAGES = ["visit", "chat", "signup", "intake", "checkout", "paid"];
+  function paintSources(sources) {
+    var body = $("opsSources");
+    if (!body) return;
+    body.textContent = "";
+    var empty = $("opsSourcesEmpty");
+    if (sources === null || sources === undefined) {
+      if (empty) { empty.textContent = "Source tracking is not switched on yet (the database table is missing)."; show(empty, true); }
+      return;
+    }
+    var list = Array.isArray(sources) ? sources : [];
+    list.forEach(function (row) {
+      if (!row || !/^[a-z0-9-]{1,24}$/.test(String(row.source || ""))) return;
+      var tr = document.createElement("tr");
+      var name = document.createElement("td");
+      name.textContent = row.source;
+      tr.appendChild(name);
+      SOURCE_STAGES.forEach(function (stage) {
+        var td = document.createElement("td");
+        td.textContent = num(row[stage]);
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    if (empty) { empty.textContent = "No tracked-link visits in this window yet."; show(empty, list.length === 0); }
+  }
+
+  function initLinkMaker() {
+    var pick = $("opsLinkSource");
+    var out = $("opsLinkOut");
+    var copy = $("opsLinkCopy");
+    if (!pick || !out) return;
+    pick.addEventListener("change", function () { out.value = "https://ispry.ai/?src=" + pick.value; });
+    if (copy) copy.addEventListener("click", async function () {
+      try { await navigator.clipboard.writeText(out.value); copy.textContent = "Copied"; }
+      catch (e) { out.select(); copy.textContent = "Press Ctrl/Cmd+C"; }
+      setTimeout(function () { copy.textContent = "Copy"; }, 2000);
+    });
   }
 
   function signedOut() {
@@ -232,6 +273,7 @@
   }
 
   async function init() {
+    initLinkMaker();
     var labBtn = $("opsLabBtn");
     if (labBtn) labBtn.addEventListener("click", function () { findLabCodes(); });
     var labCopy = $("opsLabCopy");
