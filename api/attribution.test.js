@@ -126,3 +126,24 @@ test("each city page is in the sitemap, has a clean URL, and is linked from care
     assert.match(html, /class="city-links"/);
   }
 });
+
+test("condition pages: listed, safe, and their topic pre-fills the chat", async () => {
+  const publicDir = path.join(root, "public");
+  const home = await readFile(path.join(publicDir, "home.js"), "utf8");
+  const care = await readFile(path.join(publicDir, "care.html"), "utf8");
+  const sitemap = await readFile(path.join(publicDir, "sitemap.xml"), "utf8");
+  for (const [name, topic] of [
+    ["pink-eye-treatment-tennessee.html", "pink-eye"],
+    ["yeast-infection-treatment-tennessee.html", "yeast"],
+    ["allergy-treatment-tennessee.html", "allergies"],
+    ["cold-sore-treatment-tennessee.html", "cold-sores"],
+  ]) {
+    const html = await readFile(path.join(publicDir, name), "utf8");
+    assert.ok(home.includes(`${/-/.test(topic) ? `"${topic}"` : topic}: "`), `${topic} topic`);
+    assert.match(html, new RegExp(`/\\?topic=${topic}#ask`));
+    assert.doesNotMatch(html, /topic=sinus/);
+    assert.match(html, /call 911/i);
+    assert.match(html, /A physician decides any prescription\. Spry does not\./);
+    assert.ok(care.includes(`href="/${name}"`) && sitemap.includes(`/${name}`), name);
+  }
+});

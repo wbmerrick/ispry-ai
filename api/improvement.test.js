@@ -213,6 +213,10 @@ test("trust, two charges, async visits, and same-doctor copy are on the right pa
     "hair-loss-treatment-tennessee.html",
     "medication-refill-tennessee.html",
     "weight-loss-tennessee.html",
+    "pink-eye-treatment-tennessee.html",
+    "yeast-infection-treatment-tennessee.html",
+    "allergy-treatment-tennessee.html",
+    "cold-sore-treatment-tennessee.html",
   ]) {
     const html = await readFile(path.join(publicDir, name), "utf8");
     assert.match(html, /not a live waiting room/, name);
