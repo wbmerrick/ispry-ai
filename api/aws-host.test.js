@@ -126,6 +126,14 @@ test("parameter names in the checklist match the catalog, and values are not ove
   assert.equal(env.AI_GATEWAY_API_KEY, "already");
   assert.equal(env.CRON_SECRET, "cron-value");
   assert.equal(env.lowercase, undefined);
+
+  const workflow = await readFile(path.join(root, ".github/workflows/aws-deploy.yml"), "utf8");
+  for (const name of ["AWS_DOMAIN", "AWS_CERTIFICATE_ARN", "AWS_GITHUB_OIDC_PROVIDER_ARN"]) {
+    assert.ok(doc.includes(name), name);
+    assert.ok(workflow.includes(`vars.${name}`), name);
+    assert.ok(workflow.includes(`--context`), name);
+  }
+  assert.match(workflow, /githubOidcProviderArn=\$\{AWS_GITHUB_OIDC_PROVIDER_ARN\}/);
 });
 
 test("the CDK stack is S3, CloudFront, Lambda, Scheduler, and GitHub OIDC", async () => {

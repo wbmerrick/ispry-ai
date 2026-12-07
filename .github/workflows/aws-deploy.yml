@@ -51,6 +51,7 @@ jobs:
         env:
           AWS_DOMAIN: ${{ vars.AWS_DOMAIN }}
           AWS_CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
+          AWS_GITHUB_OIDC_PROVIDER_ARN: ${{ vars.AWS_GITHUB_OIDC_PROVIDER_ARN }}
         run: |
           set -euo pipefail
           args=(--require-approval never --context "githubRepo=${{ github.repository }}")
@@ -60,5 +61,8 @@ jobs:
               exit 1
             fi
             args+=(--context "domain=${AWS_DOMAIN}" --context "certificateArn=${AWS_CERTIFICATE_ARN}")
+          fi
+          if [ -n "${AWS_GITHUB_OIDC_PROVIDER_ARN}" ]; then
+            args+=(--context "githubOidcProviderArn=${AWS_GITHUB_OIDC_PROVIDER_ARN}")
           fi
           npx cdk deploy IsprySite "${args[@]}"

@@ -47,11 +47,13 @@ npx cdk deploy IsprySite --context githubRepo=YOUR_GITHUB_OWNER/ispry-ai
 
 Replace `ACCOUNT_ID` and `YOUR_GITHUB_OWNER`. Do not paste secret values into the command.
 
-If this account already has a GitHub OIDC provider, add:
+If this account already has a GitHub OIDC provider, add this to that first deploy:
 
 ```sh
 --context githubOidcProviderArn=arn:aws:iam::ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com
 ```
+
+Then set the Actions variable `AWS_GITHUB_OIDC_PROVIDER_ARN` to that same ARN. Later workflow runs pass it through. Without it, GitHub would try to create a second provider for `token.actions.githubusercontent.com`, and AWS allows only one. Leave the variable empty when the stack itself created the provider.
 
 The command prints a CloudFront domain (`xxxx.cloudfront.net`), a bucket name, and `GitHubDeployRoleArn`. The site is not on `ispry.ai` yet.
 
@@ -149,6 +151,7 @@ The first deploy creates `ispry-github-deploy`. It trusts only this repository o
 2. GitHub → this repository → Settings → Secrets and variables → Actions → Variables → New variable.
 3. Name: `AWS_DEPLOY_ROLE_ARN`. Value: that ARN.
 4. After you attach the domain in the next section, add two more variables: `AWS_DOMAIN` = `ispry.ai` and `AWS_CERTIFICATE_ARN` = the certificate ARN. Later workflow runs pass those in. Without them, a deploy would drop the domain off CloudFront.
+5. If the first deploy used an existing GitHub OIDC provider, also set `AWS_GITHUB_OIDC_PROVIDER_ARN` to that ARN. Leave it empty when this stack created the provider.
 
 `.github/workflows/aws-deploy.yml` is manual (Actions → Deploy AWS → Run workflow). Until the role variable is set, the run prints a note and does not deploy. After it is set, the workflow assumes the role with GitHub's OIDC token and runs `cdk deploy`. No AWS keys are stored in GitHub.
 
