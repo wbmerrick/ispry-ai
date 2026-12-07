@@ -2,9 +2,16 @@
   "name": "ispry-ai",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "test": "node --test api/*.test.js",
-    "eval:spry": "node scripts/eval-spry.js"
+    "eval:spry": "node scripts/eval-spry.js",
+    "dev:cf": "wrangler dev",
+    "deploy:cf": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

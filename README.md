@@ -5,6 +5,7 @@ Physician-led telehealth landing site + Spry AI intake for Tennessee.
 ## Live
 
 - Production: https://ispry.ai (Vercel project `ispry-ai`, production branch `cursor/ispry-ai-site`)
+- The same branch can also run on Cloudflare Workers. `vercel.json` stays the Vercel config. Checklist: [`docs/cloudflare-deploy.md`](docs/cloudflare-deploy.md).
 
 ## Stack
 
