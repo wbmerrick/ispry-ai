@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, access } from "node:fs/promises";
-import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -47,6 +46,10 @@ test("free site build: waitlist instead of chat, no sign-in code, headers and re
   }
   const headers = await readFile(path.join(out, "_headers"), "utf8");
   const csp = /Content-Security-Policy: (.*)/.exec(headers)[1];
+  for (const line of headers.split("\n")) assert.ok(line.length <= 2000, "Cloudflare drops header lines over 2,000 characters");
+  assert.match(csp, /script-src 'self'/);
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline/);
+  assert.match(csp, /frame-ancestors 'none'/);
   for (const name of (await readdir(out)).filter((n) => n.endsWith(".html"))) {
     const html = await readFile(path.join(out, name), "utf8");
     assert.doesNotMatch(html, /member\.html|_vercel\/insights/, name);
@@ -54,8 +57,7 @@ test("free site build: waitlist instead of chat, no sign-in code, headers and re
     let m;
     while ((m = re.exec(html))) {
       if (/\bsrc\s*=/.test(m[1])) continue;
-      const hash = createHash("sha256").update(m[2], "utf8").digest("base64");
-      assert.ok(csp.includes(`'sha256-${hash}'`), `${name} JSON-LD hash`);
+      assert.match(m[1], /type="application\/ld\+json"/, `${name}: only JSON-LD may be inline`);
     }
   }
   const redirects = await readFile(path.join(out, "_redirects"), "utf8");

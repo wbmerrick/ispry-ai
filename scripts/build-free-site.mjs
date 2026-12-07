@@ -83,9 +83,17 @@ function headersFile(vercel) {
     if (/^\/(home|account|member)\.js$/.test(h.source)) continue;
     const pattern = h.source === "/(.*)" ? "/*" : h.source.replace("/(.*)", "/*");
     lines.push(pattern);
-    for (const { key, value } of h.headers) lines.push(`  ${key}: ${value}`);
+    for (const { key, value } of h.headers) {
+      // Cloudflare drops header lines over 2,000 characters. The JSON-LD hashes
+      // are what make Vercel's CSP long; JSON-LD is data, never run as script,
+      // so the free site's CSP leaves them out and stays short.
+      const v = key === "Content-Security-Policy" ? value.replace(/'sha256-[A-Za-z0-9+/=]+' /g, "") : value;
+      lines.push(`  ${key}: ${v}`);
+    }
   }
   lines.push("/waitlist.js", "  Cache-Control: public, max-age=31536000, immutable");
+  const tooLong = lines.find((l) => l.length > 2000);
+  if (tooLong) throw new Error(`build-free-site: header line over 2,000 characters: ${tooLong.slice(0, 60)}`);
   return lines.join("\n") + "\n";
 }
 
