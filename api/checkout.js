@@ -44,23 +44,28 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+/** Public Stripe links only. No patient data. */
+export function checkoutPayload(env = process.env) {
+  const mode = visitCheckoutMode(env);
+  const visit = publicVisitUrl(env);
+  return {
+    configured: true,
+    processor: "stripe",
+    signup_url: safeStripeUrl(env.STRIPE_CHECKOUT_URL || "") || DEFAULT_CHECKOUT,
+    portal_url: safeStripeUrl(env.STRIPE_PORTAL_URL || "") || DEFAULT_PORTAL,
+    visit_mode: mode,
+    visit_url: visit || null,
+    visit_price_usd: VISIT_PRICE_CENTS / 100,
+  };
+}
+
 export default async function handler(req, res) {
   try {
     if (req.method !== "GET") return json(res, 405, { error: "GET only" });
     if (!originAllowed(req)) return json(res, 403, { error: "forbidden_origin" });
     const limit = await rateLimit(req, { name: "checkout", limit: 60, windowMs: 60_000 });
     if (!limit.ok) return json(res, 429, { error: "rate" });
-    const mode = visitCheckoutMode();
-    const visit = publicVisitUrl();
-    return json(res, 200, {
-      configured: true,
-      processor: "stripe",
-      signup_url: checkoutUrl(),
-      portal_url: portalUrl(),
-      visit_mode: mode,
-      visit_url: visit || null,
-      visit_price_usd: VISIT_PRICE_CENTS / 100,
-    });
+    return json(res, 200, checkoutPayload());
   } catch (e) {
     console.error("checkout:", e?.name || "Error");
     await alertRouteFailure(req, { route: "checkout", error: e, status: 500 });

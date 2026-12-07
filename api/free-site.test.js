@@ -8,6 +8,8 @@ import { promisify } from "node:util";
 import { onRequestPost as waitlist } from "../functions/api/waitlist.js";
 import { onRequestPost as track } from "../functions/api/track.js";
 import { onRequest as employer } from "../functions/api/employer-interest.js";
+import { onRequest as health } from "../functions/api/health.js";
+import { onRequestGet as checkout } from "../functions/api/checkout.js";
 
 const root = path.join(import.meta.dirname, "..");
 const run = promisify(execFile);
@@ -63,7 +65,37 @@ test("free site build: waitlist instead of chat, no sign-in code, headers and re
   const redirects = await readFile(path.join(out, "_redirects"), "utf8");
   assert.doesNotMatch(redirects, /\.html/);
   assert.match(redirects, /^\/glp-1 \/weight-loss-tennessee 301$/m);
+  assert.match(redirects, /^\/api\/health\/ \/api\/health 308$/m);
   assert.doesNotMatch(await readFile(path.join(out, "sitemap.xml"), "utf8"), /\.html<\/loc>/);
+});
+
+test("pages /api/health is JSON even when no secrets are set", async () => {
+  const res = await health({ request: new Request("https://ispry.ai/api/health"), env: {} });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, "ok");
+  assert.ok(Array.isArray(body.unconfigured));
+  assert.ok(body.unconfigured.includes("AI_GATEWAY_API_KEY"));
+  assert.ok(body.unconfigured.includes("AKUTE_API_KEY"));
+  const raw = JSON.stringify(body);
+  assert.equal(raw.includes("sk_"), false);
+  assert.equal(raw.includes("@"), false);
+  const denied = await health({
+    request: new Request("https://ispry.ai/api/health", { method: "POST" }),
+    env: { STRIPE_SECRET_KEY: "sk_test_should_not_leak" },
+  });
+  assert.equal(denied.status, 405);
+  assert.equal(JSON.stringify(await denied.json()).includes("sk_test"), false);
+});
+
+test("pages /api/checkout returns the public Stripe links and the visit price", async () => {
+  const res = await checkout({ request: new Request("https://ispry.ai/api/checkout"), env: {} });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.processor, "stripe");
+  assert.equal(body.visit_price_usd, 75);
+  assert.match(body.signup_url, /^https:\/\/buy\.stripe\.com\//);
+  assert.match(body.portal_url, /^https:\/\/billing\.stripe\.com\//);
 });
 
 test("waitlist stores email, city and source only, from the site's own pages", async () => {

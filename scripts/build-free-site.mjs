@@ -99,10 +99,11 @@ function headersFile(vercel) {
 
 function redirectsFile(vercel) {
   // Cloudflare already maps /page ↔ page.html, so only the true aliases move over.
-  return vercel.redirects
+  const lines = vercel.redirects
     .filter((r) => r.destination !== `${r.source}.html`)
-    .map((r) => `${r.source} ${r.destination.replace(/\.html$/, "")} ${r.permanent ? 301 : 302}`)
-    .join("\n") + "\n";
+    .map((r) => `${r.source} ${r.destination.replace(/\.html$/, "")} ${r.permanent ? 301 : 302}`);
+  lines.push("/api/health/ /api/health 308");
+  return lines.join("\n") + "\n";
 }
 
 async function main() {

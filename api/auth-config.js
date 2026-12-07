@@ -28,12 +28,12 @@ function safeUrl(raw) {
 }
 
 /** Project URL + anon key, shared with server routes that verify a patient session. */
-export function supabaseConfig() {
+export function supabaseConfig(env = process.env) {
   const url =
-    safeUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) || DEFAULT_URL;
+    safeUrl(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL) || DEFAULT_URL;
   const anon = String(
-    process.env.SUPABASE_ANON_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    env.SUPABASE_ANON_KEY ||
+      env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       DEFAULT_ANON,
   ).trim();
   return { url, anon };
