@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ispry-ai",
+  "main": "workers/index.js",
+  // Today. This date enables Node.js compatibility and fills process.env
+  // from Worker secrets (that behavior started 2025-04-01).
+  "compatibility_date": "2026-12-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  },
+  "assets": {
+    "directory": "./public",
+    // Do not rewrite /pricing to pricing.html. vercel.json redirects those.
+    "html_handling": "none",
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    // Every request hits the Worker so the Vercel security headers, including
+    // the long Content-Security-Policy, can be attached. A _headers file
+    // allows only 2,000 characters per line; this policy is longer.
+    "run_worker_first": true
+  },
+  "triggers": {
+    // Same schedules as vercel.json crons. The Worker calls those paths
+    // with Authorization: Bearer CRON_SECRET. Times are UTC.
+    "crons": ["*/15 * * * *", "0 14 * * *"]
+  }
+}

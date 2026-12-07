@@ -6,6 +6,8 @@ public/app.extracted.js
 .env
 .env.*
 !.env.example
+.dev.vars
+.wrangler/
 node_modules/
 .DS_Store
 Thumbs.db
