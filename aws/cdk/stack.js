@@ -22,6 +22,7 @@ import * as nodejs from "aws-cdk-lib/aws-lambda-nodejs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import * as scheduler from "aws-cdk-lib/aws-scheduler";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import {
   immutablePathPatterns,
   shortSecurityHeaders,
@@ -83,7 +84,7 @@ export class IsprySiteStack extends cdk.Stack {
       entry: path.join(repoRoot, "aws/lambda.js"),
       projectRoot: repoRoot,
       depsLockFilePath: path.join(repoRoot, "package-lock.json"),
-      environment: { ISPR_SSM_PREFIX: "/ispry/" },
+      environment: { ISPRY_SSM_PREFIX: "/ispry/" },
       bundling,
     };
 
@@ -131,8 +132,21 @@ export class IsprySiteStack extends cdk.Stack {
       fn.addToRolePolicy(kmsDecrypt);
     }
 
+    // IAM signing on the function URL replaces the viewer's Authorization header
+    // (the Supabase sign-in token) and rejects POST bodies that do not carry
+    // x-amz-content-sha256. Browsers, Stripe, and Akute do not send that hash.
+    // CloudFront injects a random secret instead. The API refuses a function
+    // URL call that does not have it. Scheduled jobs invoke Lambda directly.
+    const edgeSecret = new secretsmanager.Secret(this, "EdgeSecret", {
+      description: "Added by CloudFront. The API rejects function URL calls that omit it.",
+      generateSecretString: { excludePunctuation: true, passwordLength: 48 },
+    });
+    const edgeSecretValue = edgeSecret.secretValue.unsafeUnwrap();
+    apiFn.addEnvironment("ISPRY_EDGE_SECRET", edgeSecretValue);
+    apiFn.addEnvironment("ISPRY_REQUIRE_EDGE_SECRET", "1");
+
     const fnUrl = apiFn.addFunctionUrl({
-      authType: lambda.FunctionUrlAuthType.AWS_IAM,
+      authType: lambda.FunctionUrlAuthType.NONE,
       invokeMode: lambda.InvokeMode.RESPONSE_STREAM,
     });
 
@@ -223,7 +237,8 @@ export class IsprySiteStack extends cdk.Stack {
       },
       additionalBehaviors: {
         "/api/*": {
-          origin: origins.FunctionUrlOrigin.withOriginAccessControl(fnUrl, {
+          origin: new origins.FunctionUrlOrigin(fnUrl, {
+            customHeaders: { "X-Ispry-Edge-Secret": edgeSecretValue },
             readTimeout: cdk.Duration.seconds(60),
             responseCompletionTimeout: cdk.Duration.seconds(60),
             connectionTimeout: cdk.Duration.seconds(10),

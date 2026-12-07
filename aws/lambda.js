@@ -13,11 +13,14 @@
 //
 // Rate-limit IP: CloudFront-Viewer-Address (the viewer IP CloudFront sets and
 // overwrites). A client-supplied X-Forwarded-For or X-Real-Ip does not win.
-// The function URL is IAM-only, so only CloudFront can call it.
+// Function URL calls must carry the secret CloudFront injects
+// (X-Ispry-Edge-Secret) when ISPRY_REQUIRE_EDGE_SECRET=1. IAM signing is not
+// used: it would replace Authorization and reject POST bodies.
 //
 // No request or response body is logged here.
 
 import { Buffer } from "node:buffer";
+import { timingSafeEqual } from "node:crypto";
 import { SCHEDULES } from "./schedules.js";
 import { ensureSecrets } from "./secrets.js";
 
@@ -68,6 +71,42 @@ export function cloudFrontViewerIp(value) {
 export function routeName(path) {
   const m = /^\/api\/([a-z0-9-]+)\/?$/.exec(String(path || ""));
   return m && Object.prototype.hasOwnProperty.call(ROUTES, m[1]) ? m[1] : "";
+}
+
+const EDGE_SECRET_HEADER = "x-ispry-edge-secret";
+
+/** True when the header matches the secret. Length mismatches are a miss, not a throw. */
+export function edgeSecretMatches(got, expected) {
+  const actual = Buffer.from(String(got || ""));
+  const want = Buffer.from(String(expected || ""));
+  if (want.length === 0 || actual.length !== want.length) return false;
+  return timingSafeEqual(actual, want);
+}
+
+/**
+ * Function URL traffic is checked when ISPRY_REQUIRE_EDGE_SECRET=1.
+ * EventBridge schedules call Lambda directly and are not checked.
+ * The secret header is removed either way so handlers never see it.
+ */
+export function prepareRequest(event, env = process.env) {
+  const request = requestFromEvent(event, env);
+  const required = String(env.ISPRY_REQUIRE_EDGE_SECRET || "") === "1";
+  const scheduled = event?.source === "aws.events";
+  const denied = required && !scheduled && !edgeSecretMatches(request.headers[EDGE_SECRET_HEADER], env.ISPRY_EDGE_SECRET);
+  delete request.headers[EDGE_SECRET_HEADER];
+  return { request, denied };
+}
+
+function forbiddenResult() {
+  return {
+    statusCode: 403,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+    body: Buffer.from(JSON.stringify({ error: "forbidden" })).toString("base64"),
+    isBase64Encoded: true,
+  };
 }
 
 /** Lambda event (Function URL / API Gateway v2, or an EventBridge schedule) → plain request. */
@@ -209,11 +248,14 @@ export async function dispatch(request, sink, opts = {}) {
 
 /** Buffered entry point. */
 export async function handler(event, context, opts = {}) {
-  if (!opts.skipSecrets) await ensureSecrets(opts.env || process.env);
+  const env = opts.env || process.env;
+  if (!opts.skipSecrets) await ensureSecrets(env);
+  const prepared = prepareRequest(event, env);
+  if (prepared.denied) return forbiddenResult();
   const chunks = [];
   let status = 200;
   let headers = {};
-  await dispatch(requestFromEvent(event, opts.env || process.env), {
+  await dispatch(prepared.request, {
     start(s, h) { status = s; headers = h; },
     write(b) { chunks.push(b); },
     end() {},
@@ -236,8 +278,19 @@ export async function handler(event, context, opts = {}) {
 export const streamHandler = typeof globalThis.awslambda?.streamifyResponse === "function"
   ? globalThis.awslambda.streamifyResponse(async (event, responseStream) => {
       await ensureSecrets();
+      const prepared = prepareRequest(event);
+      if (prepared.denied) {
+        const denied = forbiddenResult();
+        const stream = globalThis.awslambda.HttpResponseStream.from(responseStream, {
+          statusCode: denied.statusCode,
+          headers: denied.headers,
+        });
+        stream.write(Buffer.from(denied.body, "base64"));
+        stream.end();
+        return;
+      }
       let stream = responseStream;
-      await dispatch(requestFromEvent(event), {
+      await dispatch(prepared.request, {
         start(statusCode, headers) {
           stream = globalThis.awslambda.HttpResponseStream.from(responseStream, { statusCode, headers });
         },

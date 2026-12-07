@@ -144,9 +144,16 @@ test("the CDK stack is S3, CloudFront, Lambda, Scheduler, and GitHub OIDC", asyn
     },
   });
   template.hasResourceProperties("AWS::Lambda::Url", {
-    AuthType: "AWS_IAM",
+    AuthType: "NONE",
     InvokeMode: "RESPONSE_STREAM",
   });
+  const functions = template.findResources("AWS::Lambda::Function");
+  const envs = Object.values(functions).map((resource) => resource.Properties?.Environment?.Variables || {});
+  const apiEnv = envs.find((item) => item.ISPRY_REQUIRE_EDGE_SECRET === "1");
+  const cronEnv = envs.find((item) => item.ISPRY_SSM_PREFIX === "/ispry/" && !item.ISPRY_REQUIRE_EDGE_SECRET);
+  assert.equal(apiEnv.ISPRY_SSM_PREFIX, "/ispry/");
+  assert.equal(cronEnv.ISPRY_SSM_PREFIX, "/ispry/");
+  assert.equal(JSON.stringify(envs).includes("ISPR_SSM_PREFIX"), false);
   template.hasResourceProperties("AWS::Scheduler::Schedule", {
     ScheduleExpression: "cron(0/15 * * * ? *)",
     ScheduleExpressionTimezone: "UTC",
@@ -155,6 +162,7 @@ test("the CDK stack is S3, CloudFront, Lambda, Scheduler, and GitHub OIDC", asyn
     ScheduleExpression: "cron(0 14 * * ? *)",
   });
   const json = JSON.stringify(template.toJSON());
+  assert.ok(json.includes("X-Ispry-Edge-Secret"));
   assert.ok(json.includes("b689b0a8-53d0-40ab-baf2-68738e2966ac"));
   assert.ok(json.includes("repo:example/ispry-ai:ref:refs/heads/cursor/ispry-ai-site"));
   assert.ok(json.includes("default-src 'self'"));

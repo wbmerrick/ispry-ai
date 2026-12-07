@@ -48,4 +48,17 @@ jobs:
 
       - name: Deploy
         if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
-        run: npx cdk deploy IsprySite --require-approval never --context githubRepo=${{ github.repository }}
+        env:
+          AWS_DOMAIN: ${{ vars.AWS_DOMAIN }}
+          AWS_CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
+        run: |
+          set -euo pipefail
+          args=(--require-approval never --context "githubRepo=${{ github.repository }}")
+          if [ -n "${AWS_DOMAIN}" ] || [ -n "${AWS_CERTIFICATE_ARN}" ]; then
+            if [ -z "${AWS_DOMAIN}" ] || [ -z "${AWS_CERTIFICATE_ARN}" ]; then
+              echo "Set both AWS_DOMAIN and AWS_CERTIFICATE_ARN, or leave both empty."
+              exit 1
+            fi
+            args+=(--context "domain=${AWS_DOMAIN}" --context "certificateArn=${AWS_CERTIFICATE_ARN}")
+          fi
+          npx cdk deploy IsprySite "${args[@]}"

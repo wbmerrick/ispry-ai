@@ -148,8 +148,9 @@ The first deploy creates `ispry-github-deploy`. It trusts only this repository o
 1. Copy `GitHubDeployRoleArn` from the deploy output.
 2. GitHub → this repository → Settings → Secrets and variables → Actions → Variables → New variable.
 3. Name: `AWS_DEPLOY_ROLE_ARN`. Value: that ARN.
+4. After you attach the domain in the next section, add two more variables: `AWS_DOMAIN` = `ispry.ai` and `AWS_CERTIFICATE_ARN` = the certificate ARN. Later workflow runs pass those in. Without them, a deploy would drop the domain off CloudFront.
 
-`.github/workflows/aws-deploy.yml` is manual (Actions → Deploy AWS → Run workflow). Until the variable is set, the run prints a note and does not deploy. After it is set, the workflow assumes the role with GitHub's OIDC token and runs `cdk deploy`. No AWS keys are stored in GitHub.
+`.github/workflows/aws-deploy.yml` is manual (Actions → Deploy AWS → Run workflow). Until the role variable is set, the run prints a note and does not deploy. After it is set, the workflow assumes the role with GitHub's OIDC token and runs `cdk deploy`. No AWS keys are stored in GitHub.
 
 ## 7. Move ispry.ai with little downtime
 
@@ -187,6 +188,7 @@ A small practice: page views, the intro video watched sometimes, a modest number
 | Lambda | under $1. The first-year free tier covers a small practice; after that this volume is still about a dollar. |
 | EventBridge Scheduler | under $1. The jobs run a few thousand times a month. The price is about $1 per million runs. |
 | Parameter Store (standard) | $0 |
+| Secrets Manager (one secret CloudFront adds to API requests) | about $0.40 |
 | CloudWatch Logs (30 days, no request bodies) | $0–$2 |
 | Certificate | $0 |
 
@@ -213,7 +215,8 @@ Patient identifiers still go only to Akute, not to the model. This stack does no
 
 - Spry needs `AI_GATEWAY_API_KEY`. There is no `VERCEL_OIDC_TOKEN` on AWS.
 - The Vercel Firewall rule (60 requests a minute per IP on `/api`) is not in this stack. The limits inside the API still run. Without Upstash they are per warm Lambda, not global.
-- The rate-limit IP is the `CloudFront-Viewer-Address` header, with the port removed. A forged `X-Forwarded-For` does not win. The function URL only accepts CloudFront (IAM), and CloudFront overwrites that header.
+- The rate-limit IP is the `CloudFront-Viewer-Address` header, with the port removed. A forged `X-Forwarded-For` does not win. CloudFront overwrites that header.
+- The API function URL is not signed with IAM. That signing replaces the patient's `Authorization` header and rejects POST bodies unless the caller sends `x-amz-content-sha256`. Browsers, Stripe, and Akute do not send that hash. The stack creates one random secret and CloudFront adds it on every API request. The API refuses a function URL call that does not have it. You do not paste this secret. Scheduled jobs call Lambda directly and do not use it. The function URL is not the public site address. Do not publish it.
 - The two crons are EventBridge Scheduler invoking Lambda, not an HTTP call from Vercel. They still send `Authorization: Bearer CRON_SECRET`. The clocks stay UTC (`*/15 * * * *` and `0 14 * * *`).
 - Spry streams from Lambda. CloudFront can buffer a streamed reply, so words may show up in larger chunks than on Vercel.
 - Unknown pages are `404.html` with HTTP 404. API errors stay JSON.

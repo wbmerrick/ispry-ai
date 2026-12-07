@@ -122,6 +122,38 @@ test("rate-limit IP is CloudFront-Viewer-Address, not a spoofed forwarded header
   assert.equal(clientIp(seen), "203.0.113.9");
 });
 
+test("function URL calls need the CloudFront secret; schedules and sign-in tokens do not", async () => {
+  const env = { ISPRY_REQUIRE_EDGE_SECRET: "1", ISPRY_EDGE_SECRET: "edge-secret-value" };
+  let seen;
+  const routes = {
+    health: async () => ({
+      default(req, res) {
+        seen = req;
+        res.end("ok");
+      },
+    }),
+  };
+  const denied = await handler(urlEvent({
+    path: "/api/health",
+    headers: { authorization: "Bearer patient-token", "x-ispry-edge-secret": "wrong" },
+  }), {}, { routes, env, skipSecrets: true });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(JSON.parse(Buffer.from(denied.body, "base64").toString()).error, "forbidden");
+
+  const allowed = await handler(urlEvent({
+    method: "POST",
+    path: "/api/health",
+    headers: { authorization: "Bearer patient-token", "x-ispry-edge-secret": "edge-secret-value" },
+    body: "{}",
+  }), {}, { routes, env, skipSecrets: true });
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(seen.headers.authorization, "Bearer patient-token");
+  assert.equal(seen.headers["x-ispry-edge-secret"], undefined);
+
+  const cron = await handler({ source: "aws.events", ispryPath: "/api/health" }, {}, { routes, env, skipSecrets: true });
+  assert.equal(cron.statusCode, 200);
+});
+
 test("streamed writes arrive in order (Spry replies word by word)", async () => {
   const events = [];
   const routes = { spry: async () => ({ default(req, res) { res.setHeader("Content-Type", "text/plain"); res.write("Hel"); res.write("lo"); res.end(); } }) };
