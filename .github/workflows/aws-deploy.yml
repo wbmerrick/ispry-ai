@@ -1,0 +1,68 @@
+# Deploy the site to AWS. Manual only. It does not run on push.
+# It does nothing until the repository variable AWS_DEPLOY_ROLE_ARN is set
+# to the GitHubDeployRoleArn output from the first `cdk deploy`.
+# Auth is GitHub OIDC. There is no access key in this file.
+
+name: Deploy AWS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy IsprySite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait for the deploy role
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN == '' }}
+        run: |
+          echo "AWS_DEPLOY_ROLE_ARN is not set, so this workflow will not deploy."
+          echo "Finish the one-time steps in docs/aws-deploy.md, then set that Actions variable to the role ARN."
+
+      - uses: actions/checkout@v4
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+
+      - uses: actions/setup-node@v4
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+        with:
+          node-version: 22
+
+      - run: npm ci
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+          role-session-name: ispry-github-deploy
+
+      - name: Deploy
+        if: ${{ vars.AWS_DEPLOY_ROLE_ARN != '' }}
+        env:
+          AWS_DOMAIN: ${{ vars.AWS_DOMAIN }}
+          AWS_CERTIFICATE_ARN: ${{ vars.AWS_CERTIFICATE_ARN }}
+          AWS_GITHUB_OIDC_PROVIDER_ARN: ${{ vars.AWS_GITHUB_OIDC_PROVIDER_ARN }}
+        run: |
+          set -euo pipefail
+          args=(--require-approval never --context "githubRepo=${{ github.repository }}")
+          if [ -n "${AWS_DOMAIN}" ] || [ -n "${AWS_CERTIFICATE_ARN}" ]; then
+            if [ -z "${AWS_DOMAIN}" ] || [ -z "${AWS_CERTIFICATE_ARN}" ]; then
+              echo "Set both AWS_DOMAIN and AWS_CERTIFICATE_ARN, or leave both empty."
+              exit 1
+            fi
+            args+=(--context "domain=${AWS_DOMAIN}" --context "certificateArn=${AWS_CERTIFICATE_ARN}")
+          fi
+          if [ -n "${AWS_GITHUB_OIDC_PROVIDER_ARN}" ]; then
+            args+=(--context "githubOidcProviderArn=${AWS_GITHUB_OIDC_PROVIDER_ARN}")
+          fi
+          npx cdk deploy IsprySite "${args[@]}"
