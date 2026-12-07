@@ -8,12 +8,20 @@
 //   handler        buffered Lambda Function URL / API Gateway v2 response
 //   streamHandler  response streaming (Function URL InvokeMode RESPONSE_STREAM),
 //                  so Spry's reply still appears word by word
-// EventBridge schedules call `handler` with { source: "aws.events", ispryPath }
-// and get the same `Authorization: Bearer ${CRON_SECRET}` Vercel cron sends.
+// EventBridge Scheduler calls `handler` with { source: "aws.events", ispryPath }
+// and gets the same `Authorization: Bearer ${CRON_SECRET}` Vercel cron sends.
+//
+// Rate-limit IP: CloudFront-Viewer-Address (the viewer IP CloudFront sets and
+// overwrites). A client-supplied X-Forwarded-For or X-Real-Ip does not win.
+// The function URL is IAM-only, so only CloudFront can call it.
 //
 // No request or response body is logged here.
 
 import { Buffer } from "node:buffer";
+import { SCHEDULES } from "./schedules.js";
+import { ensureSecrets } from "./secrets.js";
+
+export { SCHEDULES };
 
 /** Route name → module loader. Only these paths exist; anything else is 404. */
 export const ROUTES = {
@@ -39,13 +47,23 @@ export const ROUTES = {
   track: () => import("../api/track.js"),
 };
 
-/** Schedules that replace vercel.json crons. Kept here so the template and tests agree. */
-export const SCHEDULES = [
-  { path: "/api/stale-queue", cron: "cron(0/15 * * * ? *)" },
-  { path: "/api/refill-reminder", cron: "cron(0 14 * * ? *)" },
-];
-
 const MAX_BODY_BYTES = 1024 * 1024;
+
+/**
+ * CloudFront-Viewer-Address is `ip:port` for IPv4 and `[ip]:port` for IPv6.
+ * Returns the IP only. Empty when the header is missing or blank.
+ */
+export function cloudFrontViewerIp(value) {
+  const raw = String(value || "").split(",")[0].trim();
+  if (!raw) return "";
+  if (raw.startsWith("[")) {
+    const end = raw.indexOf("]");
+    return end > 1 ? raw.slice(1, end) : "";
+  }
+  const colon = raw.lastIndexOf(":");
+  if (colon > 0 && raw.indexOf(":") === colon) return raw.slice(0, colon);
+  return raw;
+}
 
 export function routeName(path) {
   const m = /^\/api\/([a-z0-9-]+)\/?$/.exec(String(path || ""));
@@ -65,6 +83,11 @@ export function requestFromEvent(event, env = process.env) {
   for (const [k, v] of Object.entries(event?.headers || {})) headers[String(k).toLowerCase()] = String(v);
   if (Array.isArray(event?.cookies) && event.cookies.length && !headers.cookie) headers.cookie = event.cookies.join("; ");
   const sourceIp = String(http.sourceIp || "");
+  // CloudFront overwrites CloudFront-Viewer-Address. Prefer it over anything
+  // the browser sent. Without it, the TCP peer (sourceIp) is the client —
+  // not the first X-Forwarded-For hop, which a caller can forge.
+  const viewer = cloudFrontViewerIp(headers["cloudfront-viewer-address"]) || sourceIp;
+  if (viewer) headers["x-real-ip"] = viewer;
   if (!headers["x-forwarded-for"] && sourceIp) headers["x-forwarded-for"] = sourceIp;
   let rawBody = Buffer.alloc(0);
   if (typeof event?.body === "string" && event.body.length) {
@@ -186,6 +209,7 @@ export async function dispatch(request, sink, opts = {}) {
 
 /** Buffered entry point. */
 export async function handler(event, context, opts = {}) {
+  if (!opts.skipSecrets) await ensureSecrets(opts.env || process.env);
   const chunks = [];
   let status = 200;
   let headers = {};
@@ -207,8 +231,11 @@ export async function handler(event, context, opts = {}) {
 }
 
 /** Streaming entry point (Lambda's awslambda global exists only inside Lambda). */
-export const streamHandler = typeof globalThis.awslambda === "object"
+// The AWS SDK stubs globalThis.awslambda as {} outside Lambda. Only wrap when
+// the runtime actually provided streamifyResponse.
+export const streamHandler = typeof globalThis.awslambda?.streamifyResponse === "function"
   ? globalThis.awslambda.streamifyResponse(async (event, responseStream) => {
+      await ensureSecrets();
       let stream = responseStream;
       await dispatch(requestFromEvent(event), {
         start(statusCode, headers) {

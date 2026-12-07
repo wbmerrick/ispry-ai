@@ -9,9 +9,17 @@
     "test": "node --test api/*.test.js",
     "eval:spry": "node scripts/eval-spry.js",
     "dev:cf": "wrangler dev",
-    "deploy:cf": "wrangler deploy"
+    "deploy:cf": "wrangler deploy",
+    "aws:serve": "node aws/serve.js",
+    "aws:synth": "cdk synth"
+  },
+  "dependencies": {
+    "@aws-sdk/client-ssm": "^3.956.0"
   },
   "devDependencies": {
+    "aws-cdk": "^2.1106.0",
+    "aws-cdk-lib": "^2.234.0",
+    "esbuild": "^0.27.2",
     "wrangler": "^4.171.0"
   }
 }

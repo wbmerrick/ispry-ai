@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { ROUTES, SCHEDULES, dispatch, handler, parseBody, requestFromEvent, routeName } from "../aws/lambda.js";
+import { cloudFrontViewerIp, ROUTES, SCHEDULES, dispatch, handler, parseBody, requestFromEvent, routeName } from "../aws/lambda.js";
+import { clientIp } from "./_lib/guard.js";
 
 const root = path.join(import.meta.dirname, "..");
 
@@ -87,6 +88,38 @@ test("unknown paths are 404; schedules carry the cron secret", async () => {
   const req = requestFromEvent({ source: "aws.events", ispryPath: "/api/stale-queue" }, { CRON_SECRET: "s3" });
   assert.equal(req.path, "/api/stale-queue");
   assert.equal(req.headers.authorization, "Bearer s3");
+});
+
+test("rate-limit IP is CloudFront-Viewer-Address, not a spoofed forwarded header", async () => {
+  assert.equal(cloudFrontViewerIp("198.51.100.10:46532"), "198.51.100.10");
+  assert.equal(cloudFrontViewerIp("[2001:db8::10]:443"), "2001:db8::10");
+  let seen;
+  const routes = {
+    health: async () => ({
+      default(req, res) {
+        seen = req;
+        res.end("ok");
+      },
+    }),
+  };
+  await handler(urlEvent({
+    path: "/api/health",
+    headers: {
+      "x-forwarded-for": "1.2.3.4",
+      "x-real-ip": "1.2.3.4",
+      "cloudfront-viewer-address": "203.0.113.50:46532",
+    },
+  }), {}, { routes, skipSecrets: true });
+  assert.equal(seen.headers["x-real-ip"], "203.0.113.50");
+  assert.equal(clientIp(seen), "203.0.113.50");
+
+  await handler(urlEvent({
+    path: "/api/health",
+    headers: { "x-forwarded-for": "1.2.3.4", "x-real-ip": "1.2.3.4" },
+  }), {}, { routes, skipSecrets: true });
+  assert.equal(seen.headers["x-real-ip"], "203.0.113.9");
+  assert.equal(seen.headers["x-forwarded-for"], "1.2.3.4");
+  assert.equal(clientIp(seen), "203.0.113.9");
 });
 
 test("streamed writes arrive in order (Spry replies word by word)", async () => {

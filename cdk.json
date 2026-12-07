@@ -1,0 +1,10 @@
+{
+  "app": "node aws/cdk/app.js",
+  "watch": {
+    "include": ["aws/**", "api/**", "public/**", "vercel.json"],
+    "exclude": ["cdk.out", "node_modules", "**/*.test.js", "dist-free", ".git"]
+  },
+  "context": {
+    "@aws-cdk/core:checkSecretUsage": true
+  }
+}

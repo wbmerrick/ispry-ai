@@ -1,0 +1,74 @@
+// Names only. Values stay in Systems Manager Parameter Store, never in git.
+// The Lambda reads every SecureString under SSM_PREFIX whose last segment
+// matches an environment variable name. This list is the owner's checklist.
+
+export const SSM_PREFIX = "/ispry/";
+
+/** Required for Spry, payments, the chart, mail, and the two scheduled jobs. */
+export const REQUIRED_PARAMETERS = [
+  "AI_GATEWAY_API_KEY",
+  "SUPABASE_URL",
+  "SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "AKUTE_API_KEY",
+  "AKUTE_USER_ID",
+  "AKUTE_WEBHOOK_SECRET",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "RESEND_API_KEY",
+  "NOTIFY_TO",
+  "NOTIFY_FROM",
+  "TURNSTILE_SITE_KEY",
+  "TURNSTILE_SECRET_KEY",
+  "CRON_SECRET",
+];
+
+/** Set these only when the Vercel project already has them. */
+export const OPTIONAL_PARAMETERS = [
+  "SPRY_HUMAN_SECRET",
+  "PHYSICIAN_EMAILS",
+  "STRIPE_CHECKOUT_URL",
+  "STRIPE_PORTAL_URL",
+  "STRIPE_VISIT_URL",
+  "STRIPE_VISIT_PRICE_ID",
+  "STRIPE_MEMBERSHIP_PRICE_ID",
+  "STRIPE_VISIT_USE_PAYMENT_LINK",
+  "UPSTASH_REDIS_REST_URL",
+  "UPSTASH_REDIS_REST_TOKEN",
+  "AKUTE_BASE_URL",
+  "AKUTE_FORMS_URL",
+  "AKUTE_BOOKING_URL",
+  "AKUTE_MED_HISTORY",
+  "AKUTE_MED_HISTORY_TIMEOUT_MS",
+  "AKUTE_MEDICATION_WEBHOOK_SECRET",
+  "AKUTE_LAB_WEBHOOK_SECRET",
+  "AKUTE_LAB_PERFORMER_ID",
+  "AKUTE_LAB_CONFIG",
+  "AKUTE_LAB_BILLING",
+  "AKUTE_LAB_DIAGNOSES",
+  "AKUTE_LAB_PARTNER",
+  "AKUTE_LAB_PANELS",
+  "AKUTE_LAB_ACCOUNT",
+  "PRACTICE_TAX_ID",
+  "PRACTICE_NPI",
+  "VISIT_CAP",
+  "VISIT_FOLLOWUP_DAYS",
+  "STALE_QUEUE_MINUTES",
+  "STALE_ALERT_WINDOW_MINUTES",
+  "REFILL_INTERVAL_DAYS",
+  "XAI_API_KEY",
+  "GROK_API_KEY",
+  "SPRY_VOICE_ID",
+  "SPRY_OPENAI_VOICE",
+  "SPRY_GOOGLE_VOICE",
+  "SPRY_VOICE_SPEED",
+  "SPRY_VOICE_STYLE",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+];
+
+export const PARAMETER_NAMES = [...REQUIRED_PARAMETERS, ...OPTIONAL_PARAMETERS];
+
+export function parameterPath(name) {
+  return `${SSM_PREFIX}${name}`;
+}
