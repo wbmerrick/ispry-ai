@@ -32,6 +32,7 @@
 <link rel="preload" href="/fonts/ibm-plex-sans-400-500-600-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/bricolage-grotesque-500-700-800-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/stage.css?v=20261208">
 <style>
 :root{
   --bg:#07080C;--bg2:#0B0D12;--s1:#12161F;--s0:#0E1219;--s2:#1A2030;
@@ -435,7 +436,7 @@ body.acct-open{overflow:hidden}
       <span aria-hidden="true">·</span>
       <span>Tennessee-licensed physician (DO)</span>
       <span aria-hidden="true">·</span>
-      <span>Reviewed 24/7</span>
+      <time class="desk" id="deskNow">Reviewed 24/7</time>
     </p>
     <div class="nav">
     <a class="logo" href="#top" aria-label="iSpry.ai home">
@@ -552,6 +553,29 @@ body.acct-open{overflow:hidden}
       <span class="doc-mark" aria-hidden="true"><svg class="ic" width="28" height="28" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"></path></svg></span>
       <p><strong>Your iSpry physician</strong><br>Reviews Spry’s summary 24/7, decides the plan, and can send treatment to your pharmacy. <a href="/about.html">About</a> · $75 visit or $125/month</p>
     </aside>
+  </div>
+</section>
+
+<section class="band care-lane" id="care" aria-labelledby="care-h">
+  <div class="wrap">
+    <div class="head-row">
+      <h2 class="h2" id="care-h">Pick a visit.</h2>
+      <p class="sub"><a href="/care.html">Every city in Tennessee</a></p>
+    </div>
+    <nav class="lane" aria-label="Visits">
+      <a href="/uti-treatment-tennessee.html">UTI</a>
+      <a href="/sore-throat-treatment-tennessee.html">Sore throat</a>
+      <a href="/sinus-infection-treatment-tennessee.html">Sinus</a>
+      <a href="/pink-eye-treatment-tennessee.html">Pink eye</a>
+      <a href="/yeast-infection-treatment-tennessee.html">Yeast infection</a>
+      <a href="/allergy-treatment-tennessee.html">Allergies</a>
+      <a href="/cold-sore-treatment-tennessee.html">Cold sore</a>
+      <a href="/erectile-dysfunction-treatment-tennessee.html">Erectile dysfunction</a>
+      <a href="/hair-loss-treatment-tennessee.html">Hair loss</a>
+      <a href="/weight-loss-tennessee.html">Weight loss</a>
+      <a href="/medication-refill-tennessee.html">Medication refill</a>
+      <a class="lane-all" href="/care.html">Every Tennessee city</a>
+    </nav>
   </div>
 </section>
 
@@ -790,5 +814,6 @@ body.acct-open{overflow:hidden}
 <script src="/vendor/supabase.min.js?v=20261126"></script>
 <script src="/intake-ui.js?v=20261204e"></script>
 <script src="/account.js?v=20261206"></script>
+<script src="/stage.js?v=20261208"></script>
 <script src="/home.js?v=20261206b"></script>
 </body></html>
