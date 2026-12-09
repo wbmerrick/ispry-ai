@@ -56,6 +56,7 @@ function transformIndex(html) {
   html = cutBetween(html, '<p class="mono chip-kicker">', '</div>\n    <aside class="doc-strip"', '<aside class="doc-strip"', "starter chips");
   html = html.replace(/\s*<span class="acct-chip" id="acctChip"[\s\S]*?<\/span>\n/, "\n");
   html = html.replace(/\s*<button class="btn btn-ghost" type="button" id="acctOpenBtn">Sign in<\/button>/, "");
+  html = must(html, '<time class="desk" id="deskNow">Reviewed 24/7</time>', '<span class="desk" id="deskNow" data-clock="off">Opens January 2027</span>', "desk clock");
   html = html.replace(/>Start a \$75 visit</g, ">Join the waitlist<").replace(/>Become a member</g, ">Join the waitlist<");
   html = html.replace(/<script src="\/vendor\/supabase\.min\.js[^"]*"><\/script>\n?/, "");
   html = html.replace(/<script src="\/intake-ui\.js[^"]*"><\/script>\n?/, "");

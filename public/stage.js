@@ -5,8 +5,9 @@
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var fine = window.matchMedia("(pointer: fine)").matches;
 
+  // The prelaunch waitlist build marks the desk data-clock="off": no "Open" before care opens.
   var desk = document.getElementById("deskNow");
-  if (desk) {
+  if (desk && desk.getAttribute("data-clock") !== "off") {
     var fmt = new Intl.DateTimeFormat("en-US", {
       timeZone: "America/Chicago",
       hour: "numeric",
@@ -65,6 +66,8 @@
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
     var tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+    // Leave focus inside an open dialog (sign-in sets body.acct-open).
+    if (document.body.classList.contains("acct-open") || document.querySelector("dialog[open], [aria-modal=\"true\"]:not([hidden])")) return;
     var box = document.getElementById("qIdle");
     if (!box || box.closest(".hide")) box = document.getElementById("q");
     if (!box) return;

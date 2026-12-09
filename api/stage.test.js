@@ -9,7 +9,7 @@ const home = path.join(root, "public", "index.html");
 test("the homepage stage keeps prices, the video, and the dusk room", async () => {
   const html = await readFile(home, "utf8");
   assert.match(html, /stage\.css\?v=20261208/);
-  assert.match(html, /stage\.js\?v=20261208/);
+  assert.match(html, /stage\.js\?v=20261209/);
   assert.match(html, /id="deskNow">Reviewed 24\/7</);
   assert.match(html, /id="care-h">Pick a visit\./);
   assert.match(html, /\$75/);
