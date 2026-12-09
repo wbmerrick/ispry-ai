@@ -40,6 +40,8 @@ test("free site build: waitlist instead of chat, no sign-in code, headers and re
   const index = await readFile(path.join(out, "index.html"), "utf8");
   assert.match(index, /id="waitlistForm"/);
   assert.match(index, /Opening January 2027/);
+  assert.match(index, /id="deskNow" data-clock="off">Opens January 2027</);
+  assert.doesNotMatch(index, /Reviewed 24\/7<\/time>/);
   assert.doesNotMatch(index, /supabase|account\.js|home\.js|intake-ui|id="qIdle"|acctOpenBtn|_vercel\/insights/);
   for (const gone of ["member.html", "ops.html", "account.js", "vendor/supabase.min.js"]) {
     await assert.rejects(access(path.join(out, gone)), gone);
