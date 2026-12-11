@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { physicianNotice, planStripeEvent, processStripeEvent, verifyStripeSignature } from "./stripe-webhook.js";
+import { physicianNotice, planStripeEvent, processStripeEvent, resolvePatient, verifyStripeSignature } from "./stripe-webhook.js";
 
 function sign(raw, secret, t) {
   const v1 = createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex");
@@ -240,4 +240,42 @@ test("a paid membership checkout is active and a trial checkout is trialing", ()
     data: { object: { mode: "subscription", payment_status: "no_payment_required", customer: "cus_abc", subscription: "sub_123", customer_details: { email: "patient@example.com" } } },
   });
   assert.equal(trial.membership.status, "trialing");
+});
+
+test("a failed renewal with no subscription metadata links through the Stripe customer", async () => {
+  const noEmailMatch = async () => null;
+  const viaMeta = await resolvePatient(
+    { patientId: "", email: "member@example.com", customer: "cus_abc" },
+    { findPatientByEmail: noEmailMatch, getCustomer: async () => ({ id: "cus_abc", metadata: { akute_patient_id: "pat_42" } }) },
+  );
+  assert.deepEqual(viaMeta, { patientId: "pat_42", how: "customer_metadata" });
+
+  const viaCustomerEmail = await resolvePatient(
+    { patientId: "", email: "", customer: { id: "cus_abc" } },
+    {
+      findPatientByEmail: async (e) => (e === "chart@example.com" ? "pat_7" : null),
+      getCustomer: async () => ({ id: "cus_abc", email: "chart@example.com", metadata: {} }),
+    },
+  );
+  assert.deepEqual(viaCustomerEmail, { patientId: "pat_7", how: "customer_email" });
+
+  let looked = 0;
+  const explicit = await resolvePatient(
+    { patientId: "pat_1", email: "x@example.com", customer: "cus_abc" },
+    { findPatientByEmail: async () => { looked += 1; return "pat_2"; }, getCustomer: async () => { looked += 1; return null; } },
+  );
+  assert.deepEqual(explicit, { patientId: "pat_1", how: "patient_id" });
+  assert.equal(looked, 0);
+
+  const none = await resolvePatient(
+    { patientId: "", email: "member@example.com", customer: "cus_abc" },
+    { findPatientByEmail: noEmailMatch, getCustomer: async () => { throw new Error("403"); } },
+  );
+  assert.deepEqual(none, { patientId: "", how: "unmatched" });
+
+  const unsafe = await resolvePatient(
+    { patientId: "", email: "", customer: "cus_abc" },
+    { findPatientByEmail: noEmailMatch, getCustomer: async () => ({ metadata: { akute_patient_id: "../pat" } }) },
+  );
+  assert.equal(unsafe.patientId, "");
 });
