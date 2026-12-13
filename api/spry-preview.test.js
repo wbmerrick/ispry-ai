@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestPost, onRequestGet } from "../functions/api/spry.js";
 import { normalizePreviewMessages, PREVIEW_MODELS } from "../cloudflare/spry.js";
-import { SPRY_PREVIEW_PROMPT } from "../cloudflare/spry-prompt.js";
+import { SPRY_GUEST_PROMPT } from "../cloudflare/spry-prompt.js";
+import { SPRY_SYSTEM_PROMPT } from "../api/_lib/spry-prompt.js";
 
 function usageDb(start = 0) {
   const counts = new Map();
@@ -55,7 +56,7 @@ test("Spry preview streams Anthropic text with the preview prompt", async () => 
     assert.equal(sent.init.headers["x-api-key"], "test-key");
     const body = JSON.parse(sent.init.body);
     assert.equal(body.model, PREVIEW_MODELS[0]);
-    assert.equal(body.system, SPRY_PREVIEW_PROMPT);
+    assert.equal(body.system, SPRY_GUEST_PROMPT);
     assert.deepEqual(body.messages, [{ role: "user", content: "Sore throat" }], "leading assistant turn dropped");
   } finally {
     globalThis.fetch = realFetch;
@@ -69,7 +70,7 @@ test("Spry preview falls back to the next model, then a friendly 502", async () 
   try {
     const r = await onRequestPost({ request: post({ messages: [{ role: "user", content: "Rash" }] }), env: env() });
     assert.equal(r.status, 502);
-    assert.match((await r.json()).message, /waitlist/);
+    assert.match((await r.json()).message, /try again|731/);
     assert.deepEqual(models, PREVIEW_MODELS);
   } finally {
     globalThis.fetch = realFetch;
@@ -87,7 +88,7 @@ test("Spry preview: emergencies answered without the model; origin, key and caps
     assert.equal((await onRequestPost({ request: post({ messages: [{ role: "user", content: "x" }] }, "https://evil.example"), env: env() })).status, 403);
     assert.equal((await onRequestPost({ request: post({ messages: [{ role: "user", content: "x" }] }), env: env({ ANTHROPIC_API_KEY: "" }) })).status, 503);
     assert.equal((await onRequestPost({ request: post({ messages: [] }), env: env() })).status, 400);
-    const capped = await onRequestPost({ request: post({ messages: [{ role: "user", content: "cough" }] }), env: env({ DB: usageDb(60) }) });
+    const capped = await onRequestPost({ request: post({ messages: [{ role: "user", content: "cough" }] }), env: env({ DB: usageDb(120) }) });
     assert.equal(capped.status, 429);
     assert.equal(called, 0);
   } finally {
@@ -121,13 +122,19 @@ test("normalizePreviewMessages merges repeats and trims", () => {
 
 test("Spry preview check reports setup without calling the model", async () => {
   const r = await onRequestGet({ request: new Request("https://ispry.ai/api/spry?check=1"), env: env() });
-  assert.deepEqual(await r.json(), { ok: true, mode: "preview", ai_key_set: true, database: true });
+  assert.deepEqual(await r.json(), { ok: true, mode: "guest", ai_key_set: true, database: true });
 });
 
-test("preview prompt keeps the safety and honesty rules", () => {
-  for (const must of ["[EMERGENCY]", "988", "911", "JANUARY 2027", "no physician will see this chat", "[WAITLIST]", "Tennessee", "18"]) {
-    assert.ok(SPRY_PREVIEW_PROMPT.includes(must), must);
+test("guest prompt is the full intake, adapted for no account and portal booking", () => {
+  const p = SPRY_GUEST_PROMPT;
+  for (const must of ["[EMERGENCY]", "988", "911", "[SYNOPSIS]", "[READY]", "[MEMBER]", "CHART FACTS", "Red flags negative", "Kidney disease",
+    "Tennessee", "18 or older", "assigned at birth", "Copy my summary", "patient portal", "$125", "$75"]) {
+    assert.ok(p.includes(must), must);
   }
+  assert.ok(p.startsWith(SPRY_SYSTEM_PROMPT.slice(0, 200)), "same opening as the main prompt");
+  assert.doesNotMatch(p, /ACCOUNT FIRST|server stops the chat|already arrive from the iSpry account|filed to their chart/);
+  assert.match(p, /Never mention a waitlist or an opening date/);
+  assert.doesNotMatch(p, /January 2027/);
 });
 
 test("Spry preview marks a reply cut off by an in-stream error or a missing message_stop", async () => {

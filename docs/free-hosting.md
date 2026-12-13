@@ -4,10 +4,12 @@ Until iSpry opens to patients in January 2027, the site runs as a free
 "Opening January 2027" version on Cloudflare Pages:
 
 - Every page stays up: home, pricing, FAQ, legal, and all city and condition pages.
-- **Spry runs as an anonymous preview** (added Dec 12, 2026): no account, nothing saved,
-  no physician review. Spry takes the history, gives a plain-language summary, and
-  ends at the **waitlist**, which asks only for an email and city. Emergencies get the
-  911/988 screen before any AI call. Voice is off (it needs the paid speech route).
+- **Spry runs the full intake with no account** (Dec 12, 2026): same rules as the main
+  site (chart facts, summary, education). It ends with **Copy my summary**, **Book a
+  $75 visit** (the Akute patient portal) and **Become a member** ($125 Stripe link).
+  The patient pastes the summary when booking; nothing goes to Akute automatically
+  and nothing from the chat is stored. Emergencies get the 911/988 screen before any
+  AI call. Voice is off (it needs the paid speech route).
 - Sign-in, the patient pages and the Ops page are not included.
 - Tracked links (`?src=`) keep counting.
 - The employer and physician inquiry forms still work.

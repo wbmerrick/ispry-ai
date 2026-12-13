@@ -1,20 +1,21 @@
-// Spry preview chat for the free Cloudflare site: POST /api/spry { messages } → streamed text.
-// Anonymous and stateless: no account, no chart, and the conversation is never
-// stored or logged. D1 keeps only daily turn counts (a hashed IP, no content) so
+// Spry chat for the free Cloudflare site: POST /api/spry { messages } → streamed text.
+// Full intake (same rules as the main site), no account. The patient copies
+// Spry's summary into the patient portal (Akute) when booking. Stateless: the
+// conversation is never stored or logged. D1 keeps only daily turn counts (a hashed IP, no content) so
 // a bot cannot run up the AI bill.
 // The model is Anthropic's API, called directly with ANTHROPIC_API_KEY. No
 // Cloudflare model is ever used.
 
 import { allowedOrigin, centralDay, json, readJsonLimit } from "./lib.js";
 import { redFlagPatientMessage, screenRedFlags, userIntakeText } from "../api/_lib/red-flags.js";
-import { SPRY_PREVIEW_PROMPT } from "./spry-prompt.js";
+import { SPRY_GUEST_PROMPT } from "./spry-prompt.js";
 
 export const PREVIEW_MODELS = ["claude-sonnet-5-5", "claude-sonnet-4-6"];
-export const PREVIEW_LIMITS = { maxMessages: 32, maxUserChars: 1500, maxAssistantChars: 3500, maxTokens: 900 };
+export const PREVIEW_LIMITS = { maxMessages: 70, maxUserChars: 1500, maxAssistantChars: 6000, maxTokens: 1600 };
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
 export const SPRY_PREVIEW_UNAVAILABLE =
-  "Spry is briefly unavailable. You can still join the waitlist below, or call or text (731) 415-0724. If this is an emergency, call 911.";
+  "Spry is briefly unavailable. Please try again in a minute, or call or text (731) 415-0724. If this is an emergency, call 911.";
 
 /** Keep user/assistant strings only, trim lengths, start with the patient, and alternate roles. */
 export function normalizePreviewMessages(raw) {
@@ -59,8 +60,8 @@ export async function countTurn(db, ip, env = {}) {
   if (!usageReady) usageReady = db.prepare(USAGE_TABLE).run().catch((e) => { usageReady = null; throw e; });
   await usageReady;
   const day = centralDay();
-  const perIp = Number(env.SPRY_DAILY_PER_IP) || 60;
-  const total = Number(env.SPRY_DAILY_TOTAL) || 1500;
+  const perIp = Number(env.SPRY_DAILY_PER_IP) || 120;
+  const total = Number(env.SPRY_DAILY_TOTAL) || 3000;
   const ipKey = `ip:${(await sha256Hex(`${day}|${ip}|${env.SPRY_IP_SALT || "ispry"}`)).slice(0, 24)}`;
   const upsert = "insert into spry_usage (day, bucket, count) values (?1, ?2, 1) on conflict(day, bucket) do update set count = count + 1 returning count";
   const ipRow = await db.prepare(upsert).bind(day, ipKey).first();
@@ -114,7 +115,7 @@ export function anthropicTextStream(body) {
 
 export async function handleSpry(request, env = {}, fetchImpl = fetch) {
   if (!allowedOrigin(request, env)) return json({ error: "forbidden_origin" }, 403);
-  const body = await readJsonLimit(request, 64_000);
+  const body = await readJsonLimit(request, 200_000);
   if (!body) return json({ error: "bad_json" }, 400);
   const messages = normalizePreviewMessages(body.messages);
   if (!messages.length) return json({ error: "empty" }, 400);
@@ -129,7 +130,7 @@ export async function handleSpry(request, env = {}, fetchImpl = fetch) {
   if (!env.DB) return json({ error: "spry_unavailable", message: SPRY_PREVIEW_UNAVAILABLE }, 503);
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   if (!(await countTurn(env.DB, ip, env))) {
-    return json({ error: "daily_limit", message: "Spry has reached today's limit. Please join the waitlist below, or try again tomorrow." }, 429);
+    return json({ error: "daily_limit", message: "Spry has reached today's chat limit. Please call or text (731) 415-0724, or try again tomorrow." }, 429);
   }
 
   const models = env.SPRY_MODEL ? [env.SPRY_MODEL, ...PREVIEW_MODELS.filter((m) => m !== env.SPRY_MODEL)] : PREVIEW_MODELS;
@@ -148,7 +149,7 @@ export async function handleSpry(request, env = {}, fetchImpl = fetch) {
           max_tokens: PREVIEW_LIMITS.maxTokens,
           temperature: 0.4,
           stream: true,
-          system: SPRY_PREVIEW_PROMPT,
+          system: SPRY_GUEST_PROMPT,
           messages,
         }),
       });
@@ -164,7 +165,7 @@ export async function handleSpry(request, env = {}, fetchImpl = fetch) {
     }
     return new Response(anthropicTextStream(r.body), {
       status: 200,
-      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-spry-mode": "preview" },
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-spry-mode": "guest" },
     });
   }
   return json({ error: "spry_unavailable", message: SPRY_PREVIEW_UNAVAILABLE }, 502);
