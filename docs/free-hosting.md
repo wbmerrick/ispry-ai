@@ -4,7 +4,10 @@ Until iSpry opens to patients in January 2027, the site runs as a free
 "Opening January 2027" version on Cloudflare Pages:
 
 - Every page stays up: home, pricing, FAQ, legal, and all city and condition pages.
-- The Spry chat is replaced by a **waitlist** that asks only for an email and city.
+- **Spry runs as an anonymous preview** (added Dec 12, 2026): no account, nothing saved,
+  no physician review. Spry takes the history, gives a plain-language summary, and
+  ends at the **waitlist**, which asks only for an email and city. Emergencies get the
+  911/988 screen before any AI call. Voice is off (it needs the paid speech route).
 - Sign-in, the patient pages and the Ops page are not included.
 - Tracked links (`?src=`) keep counting.
 - The employer and physician inquiry forms still work.
@@ -57,6 +60,30 @@ start on it.** Before the first real patient, move to the HIPAA-covered setup in
 ### 5. Stop the paid services
 - **Vercel:** settle the blocked balance, then remove the HIPAA add-on, Pro and Token Pass, or delete the project. The free site replaces it.
 - **Supabase:** downgrade the organization to **Free**. It isn't used by the free site.
+
+## Turn on Spry (the AI chat)
+
+Spry calls Anthropic's API directly. Cloudflare only passes the chat through; no
+Cloudflare AI model is used, and nothing from the chat is stored or logged.
+
+1. **Get an API key:** sign in at **console.anthropic.com → API keys → Create key**.
+   Under **Billing**, add a card and set a monthly spend limit (for example $25).
+2. **Add it to the site:** Cloudflare → **Workers & Pages → ispry-ai → Settings →
+   Variables and Secrets → Add**. Type **Secret**, name `ANTHROPIC_API_KEY`, paste the
+   key, and save it for **Production** (and Preview, to test a branch first).
+3. **Usage table:** created automatically on the first chat (`spry_usage`, daily
+   turn counts only, never chat text). It is also in `cloudflare/schema.sql`.
+4. **Redeploy:** Deployments → ⋯ → Retry deployment on the newest one.
+5. **Check:** open `https://ispry.ai/api/spry?check=1`. It should say
+   `"ai_key_set":true,"database":true`.
+
+Limits (optional variables): `SPRY_DAILY_PER_IP` (default 60 turns a day per visitor),
+`SPRY_DAILY_TOTAL` (default 1,500 turns a day for the whole site), `SPRY_MODEL`.
+A typical chat is about 10 turns and a few cents.
+
+Before relying on Spry for real patients, sign Anthropic's BAA or move to the
+HIPAA-covered setup in `docs/aws-migration.md`. The preview asks people not to type
+identifiers and keeps nothing, but symptoms still pass through Anthropic.
 
 ## Seeing the waitlist
 1. Go to Cloudflare **D1 → ispry → Console**.

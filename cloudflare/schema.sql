@@ -18,6 +18,14 @@ create table if not exists interest (
   created_at text not null default (datetime('now'))
 );
 
+-- Spry preview chat: daily turn counts only (a hashed IP or "all"). No chat text.
+create table if not exists spry_usage (
+  day text not null,
+  bucket text not null,
+  count integer not null default 0,
+  primary key (day, bucket)
+);
+
 create table if not exists source_daily (
   day text not null,
   source text not null,
