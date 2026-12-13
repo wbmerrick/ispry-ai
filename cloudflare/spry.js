@@ -62,11 +62,16 @@ export async function countTurn(db, ip, env = {}) {
   return Number(allRow?.count || 0) <= total;
 }
 
+/** Marks a reply that stopped early (an in-stream error, or no message_stop). The browser drops it. */
+export const SPRY_INCOMPLETE = "[SPRY_INCOMPLETE]";
+
 /** Anthropic SSE → plain text chunks for the browser. */
 export function anthropicTextStream(body) {
   const dec = new TextDecoder();
   const enc = new TextEncoder();
   let buf = "";
+  let stopped = false;
+  let failed = false;
   return body.pipeThrough(
     new TransformStream({
       transform(chunk, controller) {
@@ -79,12 +84,22 @@ export function anthropicTextStream(body) {
           try {
             const j = JSON.parse(t.slice(5).trim());
             if (j.type === "content_block_delta" && j.delta?.type === "text_delta" && j.delta.text) {
-              controller.enqueue(enc.encode(j.delta.text));
+              if (!failed) controller.enqueue(enc.encode(j.delta.text));
+            } else if (j.type === "message_stop") {
+              stopped = true;
+            } else if (j.type === "error" && !failed) {
+              // Type only: an error body can echo what the patient typed.
+              failed = true;
+              console.error(`spry preview stream error: ${String(j.error?.type || "unknown").slice(0, 40)}`);
+              controller.enqueue(enc.encode(`\n${SPRY_INCOMPLETE}`));
             }
           } catch {
             /* partial or non-JSON line */
           }
         }
+      },
+      flush(controller) {
+        if (!stopped && !failed) controller.enqueue(enc.encode(`\n${SPRY_INCOMPLETE}`));
       },
     }),
   );

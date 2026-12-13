@@ -31,7 +31,10 @@ const post = (body, origin = "https://ispry.ai", ip = "1.2.3.4") =>
   });
 
 function sse(...texts) {
-  const lines = texts.map((t) => `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: t } })}\n\n`);
+  const lines = texts.map((t) => typeof t === "object"
+    ? `data: ${JSON.stringify(t)}\n\n`
+    : `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: t } })}\n\n`);
+  if (!texts.some((t) => typeof t === "object")) lines.push(`data: ${JSON.stringify({ type: "message_stop" })}\n\n`);
   return new Response(new ReadableStream({
     start(c) { for (const l of lines) c.enqueue(new TextEncoder().encode(l)); c.close(); },
   }), { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -123,5 +126,20 @@ test("Spry preview check reports setup without calling the model", async () => {
 test("preview prompt keeps the safety and honesty rules", () => {
   for (const must of ["[EMERGENCY]", "988", "911", "JANUARY 2027", "no physician will see this chat", "[WAITLIST]", "Tennessee", "18"]) {
     assert.ok(SPRY_PREVIEW_PROMPT.includes(must), must);
+  }
+});
+
+test("Spry preview marks a reply cut off by an in-stream error or a missing message_stop", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => sse("Partial ans", { type: "error", error: { type: "overloaded_error", message: "echo of patient text" } }, "more");
+    let r = await onRequestPost({ request: post({ messages: [{ role: "user", content: "cough" }] }), env: env() });
+    let t = await r.text();
+    assert.equal(t, "Partial ans\n[SPRY_INCOMPLETE]");
+    globalThis.fetch = async () => sse("Partial ans", { type: "ping" });
+    r = await onRequestPost({ request: post({ messages: [{ role: "user", content: "cough" }] }), env: env() });
+    assert.match(await r.text(), /\[SPRY_INCOMPLETE\]$/);
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

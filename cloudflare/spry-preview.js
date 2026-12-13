@@ -38,6 +38,7 @@
   }
   function strip(t) {
     return String(t || "")
+      .replace(/\s*\[SPRY_INCOMPLETE\]/g, "")
       .replace(/^\s*\[(SYNOPSIS|WAITLIST|EMERGENCY|READY|MEMBER)\]\s*/i, "")
       .replace(/\s*\[(?:OPTIONS|CHECK)\s*:[^\]]*\]\s*/gi, "\n")
       .replace(/\s*\[(?:OPTIONS|CHECK)\b[^\]]*$/i, "")
@@ -77,12 +78,14 @@
     locked = true;
     form.style.display = "none";
   }
-  function emergency(text, crisis) {
+  function emergency(text, crisis, both) {
     var d = document.createElement("div");
     d.className = "emerg"; d.setAttribute("role", "alert"); d.tabIndex = -1;
     d.innerHTML = '<span class="mono" style="color:var(--red2)">Spry | Safety check</span><h2>' +
       (crisis ? "Please get help now." : "This needs emergency care now.") + "</h2><p>" + esc(strip(text)) + "</p>" +
-      (crisis
+      (both
+        ? '<div class="row"><a class="btn btn-red" href="tel:911">Call 911</a><a class="btn btn-ghost" href="tel:988">Call or text 988</a></div>'
+        : crisis
         ? '<div class="row"><a class="btn btn-red" href="tel:988">Call or text 988</a><a class="btn btn-ghost" href="tel:911">Call 911</a></div>'
         : '<div class="row"><a class="btn btn-red" href="tel:911">Call 911</a><a class="btn btn-ghost" href="https://www.google.com/maps/search/emergency+room+near+me" target="_blank" rel="noopener">Find nearest ER</a></div>');
     msgsEl.appendChild(d); scroll(); lock();
@@ -103,10 +106,14 @@
     addMsg("user", fmt(text));
     history.push({ role: "user", content: text });
     var crisis = flagged(CRISIS, text);
-    if (crisis || flagged(EMERG, text)) {
-      emergency(crisis
-        ? "You mentioned thoughts of harming yourself or others. Call or text 988 (Suicide & Crisis Lifeline) now. If you are in immediate danger, call 911."
-        : "What you described can be an emergency. Call 911 or go to the nearest emergency room now. Do not wait for an online visit.", crisis);
+    var medical = flagged(EMERG, text);
+    if (crisis || medical) {
+      var msg = medical
+        ? "What you described can be an emergency. Call 911 or go to the nearest emergency room now. Do not wait for an online visit."
+        : "You mentioned thoughts of harming yourself or others. Call or text 988 (Suicide & Crisis Lifeline) now. If you are in immediate danger, call 911.";
+      if (medical && crisis) msg += " Because you also mentioned thoughts of harming yourself or others, call or text 988 as well.";
+      // A medical emergency always leads with 911, even when 988 also applies.
+      emergency(msg, crisis && !medical, crisis && medical);
       return;
     }
     busy = true; if (sendBtn) sendBtn.disabled = true;
@@ -132,12 +139,18 @@
         return pump();
       })
       .then(function () {
+        var cut = reply.indexOf("[SPRY_INCOMPLETE]");
+        if (cut !== -1) {
+          // Stopped early: show nothing partial and keep it out of the conversation.
+          throw new Error("Spry got cut off. Please send that again, or call or text (731) 415-0724. If this is an emergency, call 911.");
+        }
         reply = reply.trim();
         if (!reply) throw new Error("Spry didn't answer. Please try again.");
         history.push({ role: "assistant", content: reply });
         if (/^\[EMERGENCY\]/i.test(reply)) {
           body.parentNode.remove();
-          emergency(reply, /988/.test(reply) && !/911 or go/i.test(reply));
+          var has988 = /988/.test(reply), has911 = /911 or go/i.test(reply);
+          emergency(reply, has988 && !has911, has988 && has911);
           return;
         }
         body.innerHTML = fmt(reply);
@@ -160,6 +173,8 @@
         }
       })
       .catch(function (e) {
+        // Drop the unanswered patient turn so a retry doesn't send it twice.
+        if (history.length && history[history.length - 1].role === "user") history.pop();
         body.innerHTML = "<p>" + esc(e && e.message ? e.message : "Something went wrong. Please try again.") + "</p>";
       })
       .then(function () {
