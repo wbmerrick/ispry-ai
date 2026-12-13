@@ -315,6 +315,7 @@
   });
   if (resetBtn) resetBtn.addEventListener("click", function () {
     if (busy) return;
+    stopTalk(false); stopSpeaking();
     history = []; summaryText = ""; synopsisText = ""; locked = false; msgsEl.innerHTML = ""; form.style.display = "";
     shell.classList.remove("on");
     if (idleStart) idleStart.classList.remove("hide");
