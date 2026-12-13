@@ -1,7 +1,8 @@
-// Free "Opening January 2027" site: Spry preview chat in the hero.
-// Anonymous: no account, and the conversation lives only in this tab (never saved).
-// Sends the chat to /api/spry and streams the reply. Tap answers come from
-// intake-ui.js (window.IspryIntake). The waitlist form is handled by waitlist.js.
+// Free Cloudflare site: the Spry chat in the hero, full intake with no account.
+// The conversation lives only in this tab (never saved). Sends the chat to
+// /api/spry and streams the reply. Tap answers come from intake-ui.js
+// (window.IspryIntake). At [READY] or [MEMBER] it shows Copy my summary,
+// Book a $75 visit (iSpry patient portal on Akute) and Become a member.
 (function () {
   "use strict";
   var I = window.IspryIntake;
@@ -16,7 +17,10 @@
   var starters = document.getElementById("starters");
   var resetBtn = document.getElementById("reset");
   var srLive = document.getElementById("srLive");
-  var wl = document.getElementById("waitlistBlock");
+  var BOOK_URL = "https://ispry.akutehealth.com/appointments";
+  var MEMBER_URL = "https://buy.stripe.com/9B65kF3CQ7P65PR51X7Zu05";
+  var summaryText = "";
+  var synopsisText = "";
   if (!idle || !shell || !msgsEl || !form) return;
 
   var history = [];
@@ -91,12 +95,32 @@
     msgsEl.appendChild(d); scroll(); lock();
     try { d.focus(); } catch (e) {}
   }
-  function showWaitlist() {
-    if (!wl) return;
-    wl.classList.add("lit");
-    try { wl.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) { wl.scrollIntoView(); }
-    var email = document.getElementById("wlEmail");
-    if (email) setTimeout(function () { try { email.focus({ preventScroll: true }); } catch (e) {} }, 400);
+  function plain(t) {
+    return strip(t).replace(/\*\*([^*]+)\*\*/g, "$1").replace(/^\s*Problem:/m, "Problem:").trim();
+  }
+  function copySummary(btn) {
+    var text = "Spry intake summary (from ispry.ai, reported by the patient, not a diagnosis)\n\n" + summaryText;
+    function done(ok) { btn.textContent = ok ? "Copied ✓" : "Select and copy the summary above"; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      ta.remove(); done(ok);
+    }
+  }
+  function showNextSteps() {
+    var old = msgsEl.querySelector(".next-steps"); if (old) old.remove();
+    var b = document.createElement("div");
+    b.className = "quick next-steps";
+    b.innerHTML =
+      '<button type="button" class="qbtn" data-act="copy">Copy my summary</button>' +
+      '<a class="qbtn qsend" style="text-decoration:none" href="' + BOOK_URL + '" target="_blank" rel="noopener">Book a $75 visit</a>' +
+      '<a class="qbtn" style="text-decoration:none" href="' + MEMBER_URL + '" target="_blank" rel="noopener">Become a member ($125/mo)</a>' +
+      '<p class="mono" style="width:100%;margin:6px 2px 0;color:var(--mut2);font-size:12px">Copy the summary, then paste it in the reason-for-visit box when you book so your physician sees it.</p>';
+    b.querySelector('[data-act="copy"]').addEventListener("click", function (e) { copySummary(e.currentTarget); });
+    msgsEl.appendChild(b); scroll();
   }
 
   function ask(text) {
@@ -123,7 +147,7 @@
       .then(function (r) {
         var ct = r.headers.get("content-type") || "";
         if (!r.ok || ct.indexOf("application/json") !== -1) {
-          return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || "Spry is briefly unavailable. You can still join the waitlist below, or call or text (731) 415-0724. If this is an emergency, call 911."); });
+          return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || "Spry is briefly unavailable. Please try again in a minute, or call or text (731) 415-0724. If this is an emergency, call 911."); });
         }
         if (!r.body || !r.body.getReader) return r.text().then(function (t) { reply = t; body.innerHTML = fmt(reply); });
         var rd = r.body.getReader(), dec = new TextDecoder();
@@ -154,23 +178,22 @@
           return;
         }
         body.innerHTML = fmt(reply);
-        if (/^\[SYNOPSIS\]/i.test(reply)) {
+        if (/^\[(SYNOPSIS|READY)\]/i.test(reply)) {
           var tag = document.createElement("span");
           tag.className = "mono"; tag.style.cssText = "display:block;color:var(--acc);margin-bottom:6px";
-          tag.textContent = "Spry's summary (preview, not a diagnosis)";
+          tag.textContent = "Spry's summary (not a diagnosis)";
           body.insertBefore(tag, body.firstChild);
         }
+        // synopsisText = the newest clinical summary ([SYNOPSIS] or [READY] plan), so a later
+        // [MEMBER] invite never replaces the chart facts the physician needs.
+        if (/^\[(SYNOPSIS|READY)\]/i.test(reply)) synopsisText = plain(reply);
+        var done = /^\[(READY|MEMBER)\]/i.test(reply);
+        if (/^\[READY\]/i.test(reply)) summaryText = synopsisText;
+        else if (/^\[MEMBER\]/i.test(reply)) summaryText = (synopsisText ? synopsisText + "\n\n" : "") + plain(reply);
         announce(reply);
         var quick = I && I.parseQuick(reply);
         if (quick && I.renderQuick(msgsEl, quick, ask)) scroll();
-        if (/^\[WAITLIST\]/i.test(reply)) {
-          var b = document.createElement("div");
-          b.className = "quick";
-          b.innerHTML = '<button type="button" class="qbtn qsend">Join the waitlist</button>';
-          b.firstChild.addEventListener("click", showWaitlist);
-          msgsEl.appendChild(b); scroll();
-          showWaitlist();
-        }
+        if (done) showNextSteps();
       })
       .catch(function (e) {
         // Drop the unanswered patient turn so a retry doesn't send it twice.
@@ -198,7 +221,7 @@
   });
   if (resetBtn) resetBtn.addEventListener("click", function () {
     if (busy) return;
-    history = []; locked = false; msgsEl.innerHTML = ""; form.style.display = "";
+    history = []; summaryText = ""; synopsisText = ""; locked = false; msgsEl.innerHTML = ""; form.style.display = "";
     shell.classList.remove("on");
     if (idleStart) idleStart.classList.remove("hide");
     if (starters) starters.classList.remove("hide");

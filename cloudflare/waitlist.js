@@ -1,4 +1,4 @@
-// Free "Opening January 2027" site: waitlist form, mobile menu, section reveal.
+// Free site: mobile menu and section reveal (plus a waitlist form if a page has one).
 // Sends email and city only. No health information is asked for or sent.
 (function () {
   var navToggle = document.getElementById("navToggle");
