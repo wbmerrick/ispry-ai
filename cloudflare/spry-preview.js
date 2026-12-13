@@ -184,9 +184,11 @@
           tag.textContent = "Spry's summary (not a diagnosis)";
           body.insertBefore(tag, body.firstChild);
         }
-        if (/^\[SYNOPSIS\]/i.test(reply)) synopsisText = plain(reply);
+        // synopsisText = the newest clinical summary ([SYNOPSIS] or [READY] plan), so a later
+        // [MEMBER] invite never replaces the chart facts the physician needs.
+        if (/^\[(SYNOPSIS|READY)\]/i.test(reply)) synopsisText = plain(reply);
         var done = /^\[(READY|MEMBER)\]/i.test(reply);
-        if (/^\[READY\]/i.test(reply)) summaryText = plain(reply);
+        if (/^\[READY\]/i.test(reply)) summaryText = synopsisText;
         else if (/^\[MEMBER\]/i.test(reply)) summaryText = (synopsisText ? synopsisText + "\n\n" : "") + plain(reply);
         announce(reply);
         var quick = I && I.parseQuick(reply);
