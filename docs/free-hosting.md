@@ -71,8 +71,8 @@ Cloudflare AI model is used, and nothing from the chat is stored or logged.
 2. **Add it to the site:** Cloudflare → **Workers & Pages → ispry-ai → Settings →
    Variables and Secrets → Add**. Type **Secret**, name `ANTHROPIC_API_KEY`, paste the
    key, and save it for **Production** (and Preview, to test a branch first).
-3. **Add the usage table:** D1 → ispry → Console, run the `spry_usage` part of
-   `cloudflare/schema.sql`. It holds daily turn counts only, never chat text.
+3. **Usage table:** created automatically on the first chat (`spry_usage`, daily
+   turn counts only, never chat text). It is also in `cloudflare/schema.sql`.
 4. **Redeploy:** Deployments → ⋯ → Retry deployment on the newest one.
 5. **Check:** open `https://ispry.ai/api/spry?check=1`. It should say
    `"ai_key_set":true,"database":true`.

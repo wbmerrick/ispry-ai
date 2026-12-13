@@ -49,8 +49,15 @@ async function sha256Hex(s) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const USAGE_TABLE =
+  "create table if not exists spry_usage (day text not null, bucket text not null, count integer not null default 0, primary key (day, bucket))";
+let usageReady = null;
+
 /** Count one turn for this IP and for the whole site. False when either daily cap is reached. */
 export async function countTurn(db, ip, env = {}) {
+  // Creates the counts table on first use, so no manual D1 step is needed.
+  if (!usageReady) usageReady = db.prepare(USAGE_TABLE).run().catch((e) => { usageReady = null; throw e; });
+  await usageReady;
   const day = centralDay();
   const perIp = Number(env.SPRY_DAILY_PER_IP) || 60;
   const total = Number(env.SPRY_DAILY_TOTAL) || 1500;

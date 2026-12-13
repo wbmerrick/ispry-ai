@@ -12,6 +12,7 @@ function usageDb(start = 0) {
       let args = [];
       return {
         bind(...a) { args = a; return this; },
+        async run() { return { success: true }; },
         async first() {
           const key = `${args[0]}|${args[1]}`;
           const n = (counts.get(key) ?? start) + 1;
