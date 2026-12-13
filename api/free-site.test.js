@@ -34,13 +34,19 @@ const post = (body, origin = "https://ispry.ai") =>
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
-test("free site build: waitlist instead of chat, no sign-in code, headers and redirects", async () => {
+test("free site build: Spry preview chat plus waitlist, no sign-in code, headers and redirects", async () => {
   const out = path.join(await mkdtemp(path.join(os.tmpdir(), "ispry-free-")), "dist");
   await run(process.execPath, [path.join(root, "scripts", "build-free-site.mjs"), out]);
   const index = await readFile(path.join(out, "index.html"), "utf8");
   assert.match(index, /id="waitlistForm"/);
   assert.match(index, /Opening January 2027/);
-  assert.doesNotMatch(index, /supabase|account\.js|home\.js|intake-ui|id="qIdle"|acctOpenBtn|_vercel\/insights/);
+  assert.doesNotMatch(index, /supabase|account\.js|home\.js|acctOpenBtn|_vercel\/insights|id="talk|id="speaker"/);
+  assert.match(index, /id="qIdle"/);
+  assert.match(index, /id="chatShell"/);
+  assert.match(index, /no physician sees this chat/);
+  assert.match(index, /<script src="\/intake-ui\.js[^"]*"><\/script>\n<script src="\/spry-preview\.js[^"]*"><\/script>/);
+  await access(path.join(out, "spry-preview.js"));
+  await access(path.join(out, "intake-ui.js"));
   for (const gone of ["member.html", "ops.html", "account.js", "vendor/supabase.min.js"]) {
     await assert.rejects(access(path.join(out, gone)), gone);
   }

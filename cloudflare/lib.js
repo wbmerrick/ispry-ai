@@ -29,8 +29,12 @@ export const clean = (s, max) =>
 export const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$/i;
 
 export async function readJson(request) {
+  return readJsonLimit(request, 8000);
+}
+
+export async function readJsonLimit(request, max) {
   const text = await request.text();
-  if (text.length > 8000) return null;
+  if (text.length > max) return null;
   try {
     const v = JSON.parse(text);
     return v && typeof v === "object" ? v : null;
