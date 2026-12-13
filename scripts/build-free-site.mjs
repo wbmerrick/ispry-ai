@@ -29,39 +29,40 @@ function cutBetween(html, startMarker, endMarker, replacement, label) {
 }
 
 const GUEST_HINT =
-  '<p class="intake-hint" id="intakeHint" aria-live="polite">No account needed to start. Please don\'t type your name or birthdate. Your physician reviews Spry\'s summary and can send treatment to your pharmacy.</p>';
+  '<p class="intake-hint" id="intakeHint" aria-live="polite">Chat with Spry first. Your physician reviews the summary; treatment can go to your pharmacy.</p>';
+
+// Sign in and My care open the iSpry patient portal (Akute) on this build.
+const PORTAL = "https://ispry.akutehealth.com";
 
 function transformIndex(html) {
-  // Spry stays, as an anonymous preview. Voice needs the paid speech route, so it goes.
+  // Same page as the full site. Voice runs on the browser's own speech tools here.
   html = html.replace(/<p class="intake-hint" id="intakeHint"[^>]*>[\s\S]*?<\/p>/, GUEST_HINT);
   if (!html.includes(GUEST_HINT)) throw new Error("build-free-site: missing intake hint");
-  html = html.replace(/\s*<button class="talk-btn"[\s\S]*?<\/button>/g, "");
-  html = html.replace(/\s*<button class="icon-btn" type="button" id="speaker"[\s\S]*?<\/button>/, "");
-  html = html.replace('placeholder="Tap Talk to speak, or type a reply"', 'placeholder="Type a reply, or tap an answer"');
-  html = html.replace(/\s*<div class="voice-line" id="voiceLine"[\s\S]*?<\/div>\n/, "\n");
   html = must(html,
     '<p class="lede">Create a free account, chat with Spry, then your physician reviews the summary and can send treatment to your pharmacy.</p>',
     '<p class="lede">Chat with Spry, then your physician reviews the summary and can send treatment to your pharmacy.</p>',
     "hero lede");
   html = html.replace(/\s*<span class="acct-chip" id="acctChip"[\s\S]*?<\/span>\n/, "\n");
-  html = html.replace(/\s*<button class="btn btn-ghost" type="button" id="acctOpenBtn">Sign in<\/button>/, "");
+  html = must(html, '<button class="btn btn-ghost" type="button" id="acctOpenBtn">Sign in</button>',
+    `<a class="btn btn-ghost" href="${PORTAL}" target="_blank" rel="noopener">Sign in</a>`, "sign-in button");
   html = html.replace(/<script src="\/vendor\/supabase\.min\.js[^"]*"><\/script>\n?/, "");
   html = html.replace(/<script src="\/account\.js[^"]*"><\/script>\n?/, "");
   if (!/<script src="\/intake-ui\.js[^"]*"><\/script>/.test(html)) throw new Error("build-free-site: missing intake-ui.js tag");
   html = must(html, '<script src="/home.js?v=20261206b"></script>',
-    '<script src="/spry-preview.js?v=20261212b"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
-  if (/supabase|account\.js|home\.js|acctOpenBtn|id="talk|id="speaker"/.test(html)) throw new Error("build-free-site: sign-in or voice code left in index.html");
+    '<script src="/spry-preview.js?v=20261213"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
+  if (/supabase|account\.js|home\.js|acctOpenBtn/.test(html)) throw new Error("build-free-site: sign-in code left in index.html");
   return html;
 }
 
 function transformPage(name, html) {
   html = html.replace(/<script defer src="\/_vercel\/insights\/script\.js"><\/script>\n?/g, "");
+  // My care opens the patient portal (Akute) here; the member page needs a server.
+  html = html.replace(/<a href="\/member\.html">My care<\/a>/g, `<a href="${PORTAL}" target="_blank" rel="noopener">My care</a>`);
+  if (name === "index.html") html = transformIndex(html);
   html = html.replace(/\s*<a href="\/member\.html"[^>]*>[^<]*<\/a>/g, "");
-  html = html.replace(/\s*<li>[^<]*<a href="\/member\.html">[^<]*<\/a><\/li>/g, "");
   // Cloudflare serves /page for page.html; point canonical and share links there.
   html = html.replace(/(<link rel="canonical" href="https:\/\/ispry\.ai\/[a-z0-9-]+)\.html"/g, '$1"');
   html = html.replace(/(<meta property="og:url" content="https:\/\/ispry\.ai\/[a-z0-9-]+)\.html"/g, '$1"');
-  if (name === "index.html") html = transformIndex(html);
   if (/member\.html/.test(html)) throw new Error(`build-free-site: ${name} still links to member.html`);
   return html;
 }
