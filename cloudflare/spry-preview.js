@@ -174,6 +174,7 @@
         if (/^\[EMERGENCY\]/i.test(reply)) {
           body.parentNode.remove();
           var has988 = /988/.test(reply), has911 = /911 or go/i.test(reply);
+          speak(reply);
           emergency(reply, has988 && !has911, has988 && has911);
           return;
         }
@@ -191,6 +192,7 @@
         if (/^\[READY\]/i.test(reply)) summaryText = synopsisText;
         else if (/^\[MEMBER\]/i.test(reply)) summaryText = (synopsisText ? synopsisText + "\n\n" : "") + plain(reply);
         announce(reply);
+        speak(reply);
         var quick = I && I.parseQuick(reply);
         if (quick && I.renderQuick(msgsEl, quick, ask)) scroll();
         if (done) showNextSteps();
@@ -205,6 +207,98 @@
         busy = false; if (sendBtn) sendBtn.disabled = false;
       });
   }
+
+
+  // ---- Voice, browser only (no server): Talk uses the browser's speech
+  // recognition; the speaker reads Spry's replies with the browser's voice.
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var talkBtns = [document.getElementById("talk"), document.getElementById("talkIdle")].filter(Boolean);
+  var speakerBtn = document.getElementById("speaker");
+  var voiceLine = document.getElementById("voiceLine");
+  var voiceLineText = document.getElementById("voiceLineText");
+  var SPEAKER_ON = '<path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 6a8 8 0 0 1 0 12"></path>';
+  var SPEAKER_OFF = '<path d="M4 10v4h4l5 4V6L8 10H4z"></path><path d="M16 9l6 6M22 9l-6 6"></path>';
+  var voiceReplies = false;
+  try { voiceReplies = localStorage.getItem("spry_voice") === "1"; } catch (e) {}
+  if (!window.speechSynthesis && speakerBtn) speakerBtn.style.display = "none";
+  function setVoiceLine(mode, text) {
+    if (!voiceLine) return;
+    voiceLine.className = mode ? "voice-line on " + mode : "voice-line";
+    if (voiceLineText) voiceLineText.textContent = mode ? text || "" : "";
+  }
+  function applySpeakerUI() {
+    if (!speakerBtn) return;
+    speakerBtn.setAttribute("aria-pressed", voiceReplies ? "true" : "false");
+    speakerBtn.setAttribute("aria-label", voiceReplies ? "Spry voice on" : "Spry voice off");
+    speakerBtn.setAttribute("title", voiceReplies ? "Spry voice is on. Tap to turn spoken replies off." : "Spry voice is off. Tap to turn spoken replies on.");
+    var icon = document.getElementById("speakerIcon");
+    if (icon) icon.innerHTML = voiceReplies ? SPEAKER_ON : SPEAKER_OFF;
+  }
+  function stopSpeaking() { if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) {} }
+  function pickVoice() {
+    var voices = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+    var prefer = [/samantha/i, /jenny/i, /aria/i, /natural/i, /google us english/i, /female/i];
+    for (var i = 0; i < prefer.length; i++) {
+      var hit = voices.filter(function (v) { return prefer[i].test(v.name) && /^en/i.test(v.lang || ""); })[0];
+      if (hit) return hit;
+    }
+    return voices.filter(function (v) { return /^en(-|_)?US/i.test(v.lang || ""); })[0] || null;
+  }
+  function speak(text) {
+    if (!voiceReplies || !window.speechSynthesis) return;
+    stopSpeaking();
+    var u = new SpeechSynthesisUtterance(strip(text).replace(/\*\*/g, "").replace(/[_`#]/g, "").slice(0, 1500));
+    u.lang = "en-US"; u.rate = 1.1;
+    var v = pickVoice(); if (v) u.voice = v;
+    try { speechSynthesis.speak(u); } catch (e) {}
+  }
+  applySpeakerUI();
+  if (speakerBtn) speakerBtn.addEventListener("click", function () {
+    voiceReplies = !voiceReplies;
+    try { localStorage.setItem("spry_voice", voiceReplies ? "1" : "0"); } catch (e) {}
+    applySpeakerUI();
+    if (!voiceReplies) stopSpeaking();
+  });
+  var rec = null, heard = "", recBtn = null;
+  function stopTalk(send) {
+    var r = rec; rec = null;
+    talkBtns.forEach(function (b) { b.classList.remove("rec"); });
+    setVoiceLine(null);
+    if (r) { r.onend = null; try { r.stop(); } catch (e) {} }
+    var said = heard.trim(); heard = "";
+    if (send && said) ask(said);
+  }
+  if (!SR) talkBtns.forEach(function (b) { b.style.display = "none"; });
+  talkBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (rec) { stopTalk(true); return; }
+      if (busy || locked) return;
+      stopSpeaking();
+      heard = ""; recBtn = btn;
+      try {
+        rec = new SR();
+        rec.lang = "en-US"; rec.interimResults = true; rec.continuous = true;
+        rec.onresult = function (e) {
+          var all = "";
+          for (var i = 0; i < e.results.length; i++) all += e.results[i][0].transcript;
+          heard = all;
+          setVoiceLine("listening", all || "Listening… tap Talk again to send.");
+        };
+        rec.onerror = function (e) {
+          var r2 = rec; rec = null; talkBtns.forEach(function (b) { b.classList.remove("rec"); });
+          setVoiceLine("err", e && e.error === "not-allowed" ? "Microphone is blocked. Allow it in your browser, or type instead." : "Didn't catch that. Tap Talk to try again, or type.");
+          if (r2) try { r2.abort(); } catch (x) {}
+        };
+        rec.onend = function () { if (rec) stopTalk(true); };
+        btn.classList.add("rec");
+        setVoiceLine("listening", "Listening… tap Talk again to send.");
+        rec.start();
+      } catch (e) {
+        rec = null; btn.classList.remove("rec");
+        setVoiceLine("err", "Voice isn't available in this browser. Please type instead.");
+      }
+    });
+  });
 
   function grow(t) { t.style.height = "34px"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
   [qIdle, q].forEach(function (t) {
@@ -221,6 +315,7 @@
   });
   if (resetBtn) resetBtn.addEventListener("click", function () {
     if (busy) return;
+    stopTalk(false); stopSpeaking();
     history = []; summaryText = ""; synopsisText = ""; locked = false; msgsEl.innerHTML = ""; form.style.display = "";
     shell.classList.remove("on");
     if (idleStart) idleStart.classList.remove("hide");

@@ -39,10 +39,14 @@ test("free site build: full Spry chat, no sign-in code, no opening date, headers
   await run(process.execPath, [path.join(root, "scripts", "build-free-site.mjs"), out]);
   const index = await readFile(path.join(out, "index.html"), "utf8");
   assert.doesNotMatch(index, /id="waitlistForm"|January 2027|Join the waitlist/);
-  assert.doesNotMatch(index, /supabase|account\.js|home\.js|acctOpenBtn|_vercel\/insights|id="talk|id="speaker"/);
+  assert.doesNotMatch(index, /supabase|account\.js|home\.js|acctOpenBtn|_vercel\/insights|member\.html/);
+  assert.match(index, /id="talkIdle"/);
+  assert.match(index, /id="speaker"/);
+  assert.match(index, /<a class="btn btn-ghost" href="https:\/\/ispry\.akutehealth\.com"[^>]*>Sign in<\/a>/);
+  assert.match(index, /href="https:\/\/ispry\.akutehealth\.com"[^>]*>My care<\/a>/);
   assert.match(index, /id="qIdle"/);
   assert.match(index, /id="chatShell"/);
-  assert.match(index, /No account needed to start/);
+  assert.match(index, /Chat with Spry first/);
   assert.match(index, />Start a \$75 visit</);
   assert.match(index, /<script src="\/intake-ui\.js[^"]*"><\/script>\n<script src="\/spry-preview\.js[^"]*"><\/script>/);
   await access(path.join(out, "spry-preview.js"));
