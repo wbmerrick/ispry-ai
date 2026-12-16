@@ -1,0 +1,65 @@
+/* Homepage stage. The dusk room, the open desk, and the four-step path.
+   No new colors. Motion stops when the visitor asks for less. */
+
+html{scrollbar-color:#3A4228 var(--bg)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#3A4228;border-radius:999px;border:2px solid var(--bg)}
+::selection{background:rgba(215,255,63,.28);color:var(--tx)}
+
+.desk{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.desk::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--acc);flex:none}
+@media (prefers-reduced-motion:no-preference){
+  .desk.is-live::before{animation:deskPulse 2.6s ease-out infinite}
+}
+@keyframes deskPulse{
+  0%{box-shadow:0 0 0 0 rgba(215,255,63,.55)}
+  70%{box-shadow:0 0 0 8px rgba(215,255,63,0)}
+  100%{box-shadow:0 0 0 0 rgba(215,255,63,0)}
+}
+
+.hero-bg{--sx:50%;--sy:38%}
+.hero-bg picture,.hero-bg img{transform-origin:center 46%}
+@media (prefers-reduced-motion:no-preference){
+  .hero-bg picture,.hero-bg img{animation:roomDrift 32s ease-in-out infinite alternate}
+  .hero-bg::after{
+    -webkit-mask-image:radial-gradient(circle 34vmin at var(--sx) var(--sy), rgba(0,0,0,.42) 0%, #000 70%);
+    mask-image:radial-gradient(circle 34vmin at var(--sx) var(--sy), rgba(0,0,0,.42) 0%, #000 70%);
+  }
+}
+@keyframes roomDrift{
+  from{transform:scale(1.05) translate3d(0,0,0)}
+  to{transform:scale(1.12) translate3d(-1.6%,-1.1%,0)}
+}
+
+.btn:active{transform:translateY(1px)}
+.price{transition:transform .25s ease,box-shadow .25s ease}
+.price:hover{transform:translateY(-4px)}
+.price .amt{font-variant-numeric:tabular-nums}
+
+.care-lane .head-row{margin-bottom:28px}
+.lane{display:flex;flex-wrap:wrap;gap:10px}
+.lane a{
+  display:inline-flex;align-items:center;min-height:46px;padding:0 18px;
+  border-radius:999px;border:1px solid var(--line);background:var(--s1);
+  color:var(--tx2);text-decoration:none;font:500 15px var(--sans);
+  transition:border-color .15s,background .15s,color .15s,transform .15s;
+}
+.lane a:hover{border-color:var(--acc);background:var(--acc-dim);color:#fff;transform:translateY(-1px)}
+.lane a.lane-all{border-color:rgba(215,255,63,.45);color:var(--acc)}
+
+.steps.stage-path{position:relative}
+.steps.stage-path::before{
+  content:"";position:absolute;left:0;right:4%;top:22px;height:2px;z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,var(--acc) var(--path,0%),var(--line) var(--path,0%));
+}
+.steps.stage-path .step-n{
+  position:relative;z-index:1;width:max-content;padding-right:10px;
+  background:var(--bg);color:var(--line2);transition:color .35s ease;
+}
+.steps.stage-path .step.is-on .step-n{color:var(--acc)}
+@media (max-width:900px){
+  .steps.stage-path::before{display:none}
+  .steps.stage-path .step-n{background:transparent;color:var(--acc)}
+  .price:hover{transform:none}
+}

@@ -1,7 +1,12 @@
 :root{--bg:#07080C;--s1:#12161F;--s0:#0E1219;--line:#232938;--line2:#2E3648;--tx:#F4F2EB;--tx2:#C9CEDA;--mut:#A3AABB;--mut2:#8C93A6;--acc:#D7FF3F;--ink:#07080C;--red2:#FF8A7A;
 --disp:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;--sans:'IBM Plex Sans','IBM Plex Sans Fallback',system-ui,sans-serif;--mono:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,monospace}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scrollbar-color:#3A4228 var(--bg)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:#3A4228;border-radius:999px;border:2px solid var(--bg)}
+::selection{background:rgba(215,255,63,.28);color:var(--tx)}
+textarea,input{caret-color:var(--acc)}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
 .skip{position:absolute;left:-9999px;top:10px;z-index:1000;background:var(--acc);color:var(--ink);padding:12px 16px;border-radius:12px;font-weight:700;text-decoration:none}
 .skip:focus{left:10px;outline:2px solid #fff;outline-offset:2px}
