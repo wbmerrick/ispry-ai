@@ -1,0 +1,44 @@
+name: AWS deploy
+
+# Deploys the free site to AWS (docs/aws-fast-path.md). Does nothing until the
+# repository variable AWS_ACCOUNT_ID is set, so pushes before AWS setup stay green.
+# Credentials are short-lived, from GitHub's OIDC token and the
+# ispry-github-deploy role (aws/deploy-role.yaml). No AWS keys are stored.
+
+on:
+  push:
+    branches: [cursor/ispry-ai-site]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    if: vars.AWS_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_REGION: us-east-2
+      SPRY_BEDROCK_MODELS: ${{ vars.SPRY_BEDROCK_MODELS }}
+      ISPRY_CERT_ARN: ${{ vars.ISPRY_CERT_ARN }}
+      ISPRY_ALIASES: ${{ vars.ISPRY_ALIASES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm install --no-save --no-audit --no-fund esbuild@0.25 @aws-sdk/client-bedrock-runtime@3 @aws-sdk/client-dynamodb@3
+      - run: node scripts/build-free-site.mjs
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/ispry-github-deploy
+          aws-region: us-east-2
+      - run: node scripts/aws-deploy.mjs deploy
