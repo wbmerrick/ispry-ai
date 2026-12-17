@@ -1,6 +1,6 @@
 # iSpry.ai uptime check — free, no extra accounts.
 #
-# Every 10 minutes GitHub probes the live site and each API route's config endpoint.
+# Every 10 minutes GitHub probes the live site's pages and Spry's config endpoint.
 # Any failure fails the run, and GitHub emails the repository owner (Settings →
 # Notifications → Actions → "Send notifications for failed workflows", on by default).
 #
@@ -64,15 +64,15 @@ jobs:
             fi
           }
 
+          # ispry.ai is the free site (Cloudflare now, AWS after cutover): pages, Spry,
+          # and Stripe payment links. The full site's /api/health, handoff, auth and
+          # Stripe webhook probes come back when that site does.
           probe "homepage"              "/"                      "200" "Spry"
-          probe "health"                "/api/health"            "200" '"status":"ok"'
+          probe "pricing + checkout"    "/pricing"               "200" "buy\.stripe\.com"
+          probe "household plan"        "/pricing"               "200" '\$275'
           probe "spry (AI) config"      "/api/spry?check=1"      "200" '"ok":true'
-          probe "handoff config"        "/api/handoff?check=1"   "200" '"akute_configured":true'
-          probe "handoff forms"         "/api/handoff?check=1"   "200" '"forms_configured":true'
-          probe "handoff booking"       "/api/handoff?check=1"   "200" '"booking_configured":true'
-          probe "checkout links"        "/api/checkout"          "200" '"processor":"stripe"'
-          probe "stripe webhook config" "/api/stripe-webhook"    "200" '"webhook_secret_configured":true'
-          probe "auth config"           "/api/auth-config"       "200" '"configured":true'
+          probe "spry AI key/models"    "/api/spry?check=1"      "200" '"ai_(key|models)_set":true'
+          probe "spry database"         "/api/spry?check=1"      "200" '"database":true'
 
           if (( ${#fails[@]} )); then
             echo "::error title=ispry.ai check failed::${fails[*]}"
