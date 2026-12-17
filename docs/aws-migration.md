@@ -4,8 +4,11 @@
 Business Associate Agreement (AWS's, which is free), and cut hosting from about
 $425/month to about $40–60/month.
 
-Status: **Phase 1 done** (this document and `aws/lambda.js`). Nothing live has
-changed yet. The site keeps running on Vercel and Supabase until cutover.
+Status: **Hosting stack is in the repo** (`docs/aws-deploy.md`, `aws/cdk/`).
+That stack runs this site on AWS and keeps Supabase, Stripe, Resend, Turnstile,
+and the Vercel AI Gateway. It does not move the database, sign-in, or the model.
+Nothing has been deployed from this repo. The site keeps running on Vercel and
+Cloudflare until you cut DNS over.
 
 ## Why
 
@@ -51,9 +54,10 @@ run: account, request and payment status, and Akute links.
 1. **Done: plan and Lambda adapter.** `aws/lambda.js` runs every `api/*.js` file
    on Lambda unchanged, including Stripe/Akute raw-body signatures, Spry
    streaming and the two scheduled jobs. Tested in `api/aws-lambda.test.js`.
-2. **Infrastructure as code** (`aws/template.yaml`): all of the services above,
-   plus a GitHub deploy role (OIDC, no stored keys). You click one link to
-   create the deploy role; GitHub Actions does the rest.
+2. **Hosting (done in this repo).** `aws/cdk/` is the AWS CDK app: S3,
+   CloudFront, Lambda, EventBridge Scheduler, Systems Manager parameters, and
+   a GitHub OIDC role. Checklist: [`docs/aws-deploy.md`](aws-deploy.md). The
+   database, sign-in, model, and email moves below are still later work.
 3. **Database layer:** replace the Supabase REST calls (13 files in
    `api/_lib/`) with one DynamoDB module, behind the same function names.
 4. **Sign-in:** Cognito in `account.js`, `member.js` and `ops.js`; server checks
@@ -68,16 +72,9 @@ Rollback at any point before step 6 is "do nothing": Vercel is untouched.
 
 ## What the physician does
 
-1. Create the AWS account, turn on MFA, accept the BAA in AWS Artifact, set a
-   $75 budget alert, use region us-east-2 (Ohio). Steps are in the chat
-   walkthrough of 2026-12-06.
-2. Send the 12-digit AWS account ID (not a secret).
-3. Click the deploy-role link (phase 2).
-4. In Bedrock, request access to the Claude models (one form).
-5. Add the DNS records SES gives you at GoDaddy (phase 5), and change the
-   `ispry.ai` record at cutover.
-6. Re-enter the service keys (Stripe, Akute, etc.) into Secrets Manager through
-   a form, never in chat.
+Follow [`docs/aws-deploy.md`](aws-deploy.md) for the hosting move: the AWS account, MFA, the agreement in AWS Artifact, the one-time deploy, the parameter names, the GitHub role, and DNS.
+
+Bedrock model access and moving email to SES are the later phases in this file. They are not part of the hosting checklist, and this repo does not switch the model or the email path.
 
 Not legal advice. Have a healthcare attorney or HIPAA compliance service review
 the setup before real patients use it.
