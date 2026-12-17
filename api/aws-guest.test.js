@@ -144,13 +144,17 @@ test("Function URL events become plain requests", () => {
 test("CloudFront function: clean URLs, redirects, www, and the API host header", () => {
   const code = viewerRequestCode({ "/membership": "/pricing" });
   const handler = new Function(`${code}; return handler;`)();
-  const run = (uri, host = "ispry.ai") => handler({ request: { uri, headers: { host: { value: host } } } });
+  const run = (uri, host = "ispry.ai", querystring = {}) => handler({ request: { uri, querystring, headers: { host: { value: host } } } });
   assert.equal(run("/").uri, "/index.html");
   assert.equal(run("/pricing").uri, "/pricing.html");
   assert.equal(run("/media/a.webp").uri, "/media/a.webp");
   assert.equal(run("/membership").headers.location.value, "/pricing");
   assert.equal(run("/membership/").statusCode, 301);
   assert.equal(run("/pricing", "www.ispry.ai").headers.location.value, "https://ispry.ai/pricing");
+  const utm = { utm_source: { value: "fb" }, ref: { value: "", multiValue: [{ value: "a" }, { value: "b" }] } };
+  assert.equal(run("/pricing", "www.ispry.ai", utm).headers.location.value, "https://ispry.ai/pricing?utm_source=fb&ref=a&ref=b");
+  assert.equal(run("/membership", "ispry.ai", { s: { value: "google" } }).headers.location.value, "/pricing?s=google");
+  assert.equal(run("/pricing/").headers.location.value, "/pricing");
   const api = run("/api/spry", "d1.cloudfront.net");
   assert.equal(api.uri, "/api/spry");
   assert.equal(api.headers["x-ispry-viewer-host"].value, "d1.cloudfront.net");
