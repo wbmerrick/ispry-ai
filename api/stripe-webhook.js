@@ -97,6 +97,20 @@ async function stripeGetCharge(chargeId) {
   }
 }
 
+/** Customer metadata, where checkout wrote akute_patient_id. Needs Customers: Read. */
+async function stripeGetCustomer(customerId) {
+  const key = process.env.STRIPE_SECRET_KEY || "";
+  const id = safeRef(customerId);
+  if (!key || !id.startsWith("cus_")) return null;
+  try {
+    const r = await fetch(`${STRIPE_API}/customers/${id}`, { headers: { Authorization: `Bearer ${key}` } });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
 const REFUND_FAIL_RE = /^(lost_or_stolen_card|expired_or_canceled_card|charge_for_pending_refund_disputed|insufficient_funds|declined|merchant_request|unknown)$/;
 const DISPUTE_REASONS = new Set([
   "bank_cannot_process",
@@ -418,15 +432,37 @@ export function physicianNotice(title, patientId) {
   return `${title}\n\nA task was added in Akute${patientId ? " on the patient" : " (unlinked — needs manual linking)"}. Open Akute to review.`;
 }
 
-/** Resolve the Akute patient for an event: explicit id → metadata → exact email match. */
-async function resolvePatient({ patientId, email }) {
+/**
+ * Resolve the Akute patient for an event: explicit id → metadata → exact email
+ * match → the Stripe customer's akute_patient_id (written at checkout) → the
+ * Stripe customer's email. Renewal invoices often carry no subscription
+ * metadata, so without the customer step a failed renewal files an unlinked task.
+ * deps are for tests.
+ */
+export async function resolvePatient({ patientId, email, customer }, deps = {}) {
+  const findByEmail = deps.findPatientByEmail || findPatientByEmail;
+  const getCustomer = deps.getCustomer || stripeGetCustomer;
   const id = safeRef(patientId);
   if (id) return { patientId: id, how: "patient_id" };
-  if (email) {
+  const tryEmail = async (e) => {
+    if (!e) return "";
     try {
-      const found = await findPatientByEmail(email);
-      if (found) return { patientId: found, how: "email" };
-    } catch { /* lookup is best-effort */ }
+      return (await findByEmail(e)) || "";
+    } catch {
+      return ""; /* lookup is best-effort */
+    }
+  };
+  const byEmail = await tryEmail(email);
+  if (byEmail) return { patientId: byEmail, how: "email" };
+  const cust = idOf(customer) ? await getCustomer(idOf(customer)).catch(() => null) : null;
+  if (cust && !cust.deleted) {
+    const ref = safeRef(cust.metadata?.akute_patient_id);
+    if (ref) return { patientId: ref, how: "customer_metadata" };
+    const custEmail = String(cust.email || "").trim();
+    if (custEmail && custEmail.toLowerCase() !== String(email || "").trim().toLowerCase()) {
+      const found = await tryEmail(custEmail);
+      if (found) return { patientId: found, how: "customer_email" };
+    }
   }
   return { patientId: "", how: "unmatched" };
 }
@@ -510,7 +546,11 @@ async function handleEvent(event) {
   const { title, lines, tags, priority, email, patientHint } = plan;
   const reviewLine = reviewChartLine(reviewId);
   if (reviewLine) lines.push(reviewLine);
-  const { patientId, how } = await resolvePatient({ patientId: patientHint, email });
+  const { patientId, how } = await resolvePatient({
+    patientId: patientHint,
+    email,
+    customer: event?.data?.object?.customer,
+  });
   if (!patientId) {
     tags.push("needs-linking");
     lines.push(`No Akute patient matched (${how}). Link this manually by the email above.`);
