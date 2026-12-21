@@ -48,6 +48,40 @@ Resources:
         Rules:
           - { Id: expire, Status: Enabled, ExpirationInDays: 30 }
 
+  # The most any ispry-guest-* role can ever do, whatever its own policy says.
+  # Matches what the site's server uses: its log group, its DynamoDB table, and
+  # Anthropic models on Bedrock. To let the server use a new AWS service, add it
+  # here and re-run this stack from CloudShell (the deploy role cannot change it).
+  GuestBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: ispry-guest-boundary
+      Description: Permissions boundary (ceiling) for iSpry site roles created by the GitHub deploy
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OwnLogs
+            Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/ispry-*:*"
+          - Sid: OwnTables
+            Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:Query
+            Resource:
+              - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/ispry-*"
+              - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/ispry-*/index/*"
+          - Sid: ClaudeOnBedrock
+            Effect: Allow
+            Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+            Resource:
+              - "arn:aws:bedrock:*::foundation-model/anthropic.*"
+              - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
+
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
@@ -88,19 +122,46 @@ Resources:
               - Effect: Allow
                 Action: lambda:*
                 Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:ispry-*"
-              - Effect: Allow
+              # Roles the site creates (ispry-guest-*) must carry GuestBoundary, a fixed
+              # ceiling this role cannot edit or remove. So even a compromised deploy
+              # can never hand a site role more than GuestBoundary allows.
+              - Sid: GuestRolesOnlyWithBoundary
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:PutRolePermissionsBoundary
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/ispry-guest-*"
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref GuestBoundary
+              - Sid: GuestRolesHousekeeping
+                Effect: Allow
                 Action:
                   - iam:GetRole
-                  - iam:CreateRole
                   - iam:DeleteRole
                   - iam:UpdateRole
                   - iam:TagRole
                   - iam:UntagRole
                   - iam:GetRolePolicy
-                  - iam:PutRolePolicy
-                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
                   - iam:UpdateAssumeRolePolicy
                 Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/ispry-guest-*"
+              - Sid: NoBoundaryRemovalOrEdit
+                Effect: Deny
+                Action:
+                  - iam:DeleteRolePermissionsBoundary
+                  - iam:CreatePolicyVersion
+                  - iam:DeletePolicy
+                  - iam:DeletePolicyVersion
+                  - iam:SetDefaultPolicyVersion
+                Resource:
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/*"
+                  - !Ref GuestBoundary
               - Effect: Allow
                 Action: iam:PassRole
                 Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/ispry-guest-*"
@@ -135,3 +196,5 @@ Outputs:
     Value: !GetAtt DeployRole.Arn
   ArtifactBucketName:
     Value: !Ref ArtifactBucket
+  GuestBoundaryArn:
+    Value: !Ref GuestBoundary
