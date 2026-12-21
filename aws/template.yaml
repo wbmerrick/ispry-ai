@@ -74,6 +74,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: ispry-guest-api
+      # Required by the deploy role; created by aws/deploy-role.yaml.
+      PermissionsBoundary: !Sub "arn:aws:iam::${AWS::AccountId}:policy/ispry-guest-boundary"
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -96,11 +98,6 @@ Resources:
                 Resource:
                   - "arn:aws:bedrock:*::foundation-model/anthropic.*"
                   - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
-              # The first call to an Anthropic model on Bedrock completes the model's
-              # Marketplace subscription for the account.
-              - Effect: Allow
-                Action: [aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe]
-                Resource: "*"
 
   ApiFunction:
     Type: AWS::Lambda::Function
