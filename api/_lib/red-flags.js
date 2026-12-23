@@ -42,12 +42,23 @@ const CLAUSE = new Set(["i", "i'm", "im", "my", "he", "she", "we", "they", "it",
 const CURRENT_RE = /\b(?:now|today|tonight|currently|right now|this morning|this evening|started|happening|woke up with)\b/i;
 const HISTORY_RE = /(?:\b(?:history\s+of|hx\s+of|h\/o|prior|previous|past))(?:\s+(?:a|an|the|my|his|her|their))?\s*$/i;
 
+// Sore-throat context, and the danger signs the practice physician approved on 2026-12-22.
+const THROAT_RE = /\b(?:throat|strep|tonsil(?:s|litis)?)\b/i;
+// Not "can't swallow pills" or "can't swallow without pain", which are ordinary sore throats.
+const SWALLOW_OK = "(?!\\s+(?:(?:my|any|the|big|large|solid)\\s+)*(?:pills?|tablets?|capsules?|food|foods|solids?)\\b(?!\\s+(?:or|and|nor)\\s+(?:(?:any|my)\\s+)?(?:water|liquids?|fluids?|drinks?|drink|saliva|spit)\\b))(?!\\s+without\\b)";
+const CANT_SWALLOW_RE = new RegExp(
+  "\\b(?:can(?:not|'?t|\\s+not)(?:\\s+even)?|unable\\s+to|not\\s+able\\s+to|(?:haven't|have\\s+not)\\s+been\\s+able\\s+to|inability\\s+to)\\s+swallow\\b" + SWALLOW_OK,
+  "i",
+);
+
 const RANK = { emergency: 3, urgent: 2, advisory: 1, none: 0 };
 
 /**
  * Every rule the screen can fire. `kind` marks the two age rules that are not
  * a single phrase match. `history` is "acute" (past mention does not count),
  * "include" (past mention counts), or "only" (only a past mention counts).
+ * `anywhere` lets the parts of an `all` rule sit far apart: in the chat the throat
+ * is often tapped first and the danger sign several answers later.
  */
 export const RED_FLAG_RULES = [
   {
@@ -158,6 +169,39 @@ export const RED_FLAG_RULES = [
       /\bsevere\s+allergic\s+reaction\b/i,
       /\b(?:just\s+)?(?:used|using|gave\s+myself)\s+(?:my\s+)?(?:epi[\s-]?pen|epinephrine)\b/i,
       /\bneed\s+(?:my\s+)?(?:epi[\s-]?pen|epinephrine)\s+now\b/i,
+    ],
+  },
+  {
+    id: "sore-throat-airway",
+    title: "Sore throat with drooling, being unable to swallow, or a muffled voice",
+    outcome: "emergency",
+    channel: "911",
+    history: "acute",
+    anywhere: true,
+    all: [
+      THROAT_RE,
+      new RegExp(
+        [
+          "\\bdrool(?:ing|s)?\\b",
+          CANT_SWALLOW_RE.source,
+          "\\b(?:muffled|hot[- ]potato)\\s+(?:voice|speech)\\b",
+          "\\b(?:voice|speech)\\s+(?:(?:is|sounds?|feels?|has\\s+become|got)\\s+)?(?:(?:so|very|really|all|kind\\s+of)\\s+)?muffled\\b",
+        ].join("|"),
+        "i",
+      ),
+    ],
+  },
+  {
+    id: "sore-throat-stiff-neck-fever",
+    title: "Sore throat with a stiff neck and fever",
+    outcome: "emergency",
+    channel: "911",
+    history: "acute",
+    anywhere: true,
+    all: [
+      THROAT_RE,
+      /\bstiff\s+neck\b|\bstiffness\s+in\s+(?:my\s+|the\s+)?neck\b|\bneck\s+(?:(?:is|feels|gets|got)\s+)?(?:(?:so|very|really)\s+)?stiff(?:ness)?\b/i,
+      /\b(?:fevers?|feverish|febrile)\b|\b(?:temp|temperature)\s*(?:of|is|was|at)?\s*10[0-9](?:\.\d+)?\b|\b10[0-9](?:\.\d+)?\s*(?:°\s*)?(?:f|degrees)\b/i,
     ],
   },
   {
@@ -363,12 +407,18 @@ function acceptPregnancyBleed(text, match) {
   return !/\b(?:nose|nasal|gum|gums|tooth|teeth)\b/i.test(near);
 }
 
+/** A "Red flags negative: …" chart line lists what the patient denied, however long it runs. */
+function onNegativeLine(text, index) {
+  return /^[\s*•-]*red flags negative\b/i.test(text.slice(text.lastIndexOf("\n", index - 1) + 1, index + 1));
+}
+
 function validMatches(text, pattern, spans, rule) {
   const mode = rule.history || "include";
   const out = [];
   for (const match of allMatches(text, pattern)) {
     if (covered(spans, match.index) || postNegated(text, match.end)) continue;
     if (!historyAllows(mode, isHistoricalMention(text, match.index))) continue;
+    if (rule.anywhere && onNegativeLine(text, match.index)) continue;
     if (rule.id === "pregnancy-bleeding-pain" && !acceptPregnancyBleed(text, match)) continue;
     out.push(match);
   }
@@ -395,7 +445,7 @@ function patternRuleHits(rule, text, spans) {
   if (rule.all) {
     const groups = rule.all.map((pattern) => validMatches(text, pattern, spans, rule));
     if (groups.some((g) => g.length === 0)) return false;
-    return groupsAlign(groups);
+    return rule.anywhere || groupsAlign(groups);
   }
   return false;
 }
@@ -562,7 +612,9 @@ function emergencyChannel(hits) {
  * stripBoilerplate: ignore "Warning signs" lines (use on the filed synopsis).
  */
 export function screenRedFlags(text, { ageYears, stripBoilerplate = false } = {}) {
-  const source = stripBoilerplate ? stripWarningSection(text) : String(text || "");
+  // Phones type a curly apostrophe ("can’t"). The rules are written with a straight one.
+  const typed = String(text || "").replace(/[\u2018\u2019\u02BC\u2032]/g, "'");
+  const source = stripBoilerplate ? stripWarningSection(typed) : typed;
   const spans = negationSpans(source);
   const ages = extractAges(source, spans);
   const reported = typeof ageYears === "number" ? ageYears : Number.NaN;

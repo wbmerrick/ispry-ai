@@ -1,6 +1,6 @@
 # Deterministic red-flag screen
 
-**Status: Approved by the practice physician on 2026-11-28.**
+**Status: Approved by the practice physician on 2026-11-28. The two sore-throat rules were approved on 2026-12-22.**
 
 These rules live in `api/_lib/red-flags.js`. They run on the server, on the patient's own words and on the synopsis filed at handoff. They do not call Spry and they do not depend on what the model says. The practice physician approved this list as written on 2026-11-28.
 
@@ -23,6 +23,8 @@ Rule ids in the chart are labels from this list. The screen does not paste an ex
 - GLP-1 history rules count a past or family history on purpose. That history is the contraindication.
 - On handoff, a line that starts with "Warning signs" is skipped, including a numbered plan line such as "5) Warning signs to watch for". The lines under that heading are skipped until the next clinical heading. Spry chat does not skip those lines, because the patient is the one typing.
 - Two parts of a combination rule have to sit near each other (about 280 characters). "Chest pain" in one part of a long note and "climbing stairs" much later do not combine.
+- The sore-throat rules look across the whole intake, because the throat is often tapped first and the danger sign comes several answers later. They skip a "Red flags negative:" chart line.
+- Curly apostrophes from phones ("can’t") are read the same as straight ones.
 - "Not sure" does not count as a negation. Uncertainty still matches.
 
 The live chat also keeps the older keyword screen (any chest pain, any trouble breathing, and the 988 phrases). That screen still runs first. These rules add the combinations and the cases that screen misses, and they are what handoff uses before a charge.
@@ -60,6 +62,14 @@ Pregnant (or the word pregnancy) together with bleeding, spotting, or severe abd
 ### anaphylaxis — Anaphylaxis
 
 Anaphylaxis, throat closing or swelling, tongue or lip swelling, a severe allergic reaction, or an epinephrine auto-injector just used or needed now. "Allergic to penicillin" does not match. A past history of anaphylaxis is the advisory rule, not this one, unless the reaction is happening now.
+
+### sore-throat-airway — Sore throat with drooling, being unable to swallow, or a muffled voice
+
+The throat, strep, or tonsils together with any one of: drooling, being unable to swallow ("can't swallow", "unable to swallow"), or a muffled or "hot potato" voice. "Hurts to swallow", "hard to swallow", "can't swallow without pain", "can't swallow pills", and a hoarse voice do not match.
+
+### sore-throat-stiff-neck-fever — Sore throat with a stiff neck and fever
+
+The throat, strep, or tonsils together with a stiff neck and a fever (the word, or a temperature of 100–109°F). All three have to be present.
 
 ### infant-high-fever — High fever in an infant
 

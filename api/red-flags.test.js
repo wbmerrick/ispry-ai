@@ -27,6 +27,8 @@ const POSITIVE = {
   "suicide-history": "I have a history of suicidal ideation years ago.",
   "pregnancy-bleeding-pain": "I am pregnant and I have severe abdominal pain and bleeding.",
   "anaphylaxis": "My throat is closing after a bee sting.",
+  "sore-throat-airway": "Sore throat and I can't swallow my own spit.",
+  "sore-throat-stiff-neck-fever": "Sore throat, stiff neck and a fever of 102.",
   "anaphylaxis-history": "I have a history of anaphylaxis to peanuts.",
   "infant-high-fever": "My 6 week old has a fever of 101.",
   "under-18": "I am 16 years old and my throat hurts.",
@@ -48,6 +50,8 @@ const NEGATED = {
   "suicide-history": "I have no history of suicidal ideation.",
   "pregnancy-bleeding-pain": "I am pregnant and I have no bleeding and no severe abdominal pain.",
   "anaphylaxis": "No anaphylaxis, my throat is not closing, and my lips are not swollen.",
+  "sore-throat-airway": "Sore throat, but no drooling and no muffled voice.",
+  "sore-throat-stiff-neck-fever": "Sore throat and a fever. No stiff neck.",
   "anaphylaxis-history": "I have no history of anaphylaxis.",
   "infant-high-fever": "My 6 week old has no fever.",
   "under-18": "I am not a 16 year old. I am 42 years old.",
@@ -70,6 +74,47 @@ test("every rule has a positive hit and a negated miss", () => {
     const miss = screenRedFlags(NEGATED[rule.id]);
     assert.ok(!miss.rules.includes(rule.id), `${rule.id} negated still present: ${miss.rules.join(",")}`);
   }
+});
+
+test("sore throat danger signs stop the visit; ordinary sore throats do not", () => {
+  for (const text of [
+    "Sore throat, I am drooling and can't swallow my spit",
+    "My throat hurts and I can’t swallow",
+    "strep throat, cant swallow anything",
+    "sore throat. I am not able to swallow water",
+    "My throat is so bad I haven't been able to swallow since last night",
+    "throat pain and I cannot even swallow my saliva",
+    "sore throat, can't swallow food or water",
+    "sore throat and my voice sounds muffled",
+    "tonsillitis with a hot potato voice",
+    "sore throat, muffled voice and stiff neck with fever",
+    "Sore throat with fever and my neck is really stiff",
+    `Sore throat\nYes, both\nFemale\n${"I take several medicines. ".repeat(20)}\nDrooling`,
+  ]) {
+    const s = screenRedFlags(text);
+    assert.equal(s.outcome, "emergency", text);
+    assert.match(redFlagPatientMessage(s), /^\[EMERGENCY\].*Call 911 or go to the nearest emergency room/, text);
+  }
+  for (const text of [
+    "Sore throat",
+    "Sore throat and it hurts to swallow",
+    "Sore throat, hard to swallow, hoarse voice, fever of 101",
+    "Sore throat, I can't swallow without it hurting",
+    "My throat is sore and I can't swallow pills",
+    "Sore throat and I can't swallow solid food but I can drink",
+    "Sore throat. I'm not drooling and my voice is not muffled",
+    "Sore throat and I don’t have a stiff neck or a fever",
+    "Sore throat and a stiff neck from sleeping wrong, no fever",
+    "Stiff neck and fever aside, I have no sore throat",
+    "Chief concern: sore throat\nRed flags negative: trouble breathing, chest pain, rash, vomiting, confusion, ear pain, swollen glands on one side, dehydration, drooling, muffled voice",
+  ]) {
+    assert.equal(screenRedFlags(text).outcome, "none", text);
+  }
+});
+
+test("curly apostrophes from phones are read like straight ones", () => {
+  assert.ok(screenRedFlags("I can’t breathe").rules.includes("severe-shortness-of-breath"));
+  assert.equal(screenRedFlags("I don’t want to die").outcome, "none");
 });
 
 test("a new clause after and is not covered by an earlier denial", () => {

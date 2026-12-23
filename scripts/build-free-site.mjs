@@ -49,7 +49,7 @@ function transformIndex(html) {
   html = html.replace(/<script src="\/account\.js[^"]*"><\/script>\n?/, "");
   if (!/<script src="\/intake-ui\.js[^"]*"><\/script>/.test(html)) throw new Error("build-free-site: missing intake-ui.js tag");
   html = must(html, '<script src="/home.js?v=20261206b"></script>',
-    '<script src="/spry-preview.js?v=20261222"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
+    '<script src="/spry-preview.js?v=20261223"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
   if (/supabase|account\.js|home\.js|acctOpenBtn/.test(html)) throw new Error("build-free-site: sign-in code left in index.html");
   return html;
 }
