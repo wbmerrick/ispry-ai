@@ -19,6 +19,8 @@
   var srLive = document.getElementById("srLive");
   var BOOK_URL = "https://ispry.akutehealth.com/appointments";
   var MEMBER_URL = "https://buy.stripe.com/9B65kF3CQ7P65PR51X7Zu05";
+  // The sick-visit page sets <body data-spry-page="sick">; the server then keeps Spry on sick visits.
+  var PAGE = document.body.getAttribute("data-spry-page") || "";
   var summaryText = "";
   var synopsisText = "";
   if (!idle || !shell || !msgsEl || !form) return;
@@ -73,6 +75,7 @@
   function open() {
     if (shell.classList.contains("on")) return;
     shell.classList.add("on");
+    if (PAGE === "sick" && window.ispryTrack) window.ispryTrack("chat_start");
     if (idleStart) idleStart.classList.add("hide");
     if (starters) starters.classList.add("hide");
     // Bring the chat under the sticky header right away (the page may scroll smoothly by default).
@@ -117,9 +120,11 @@
     b.innerHTML =
       '<button type="button" class="qbtn" data-act="copy">Copy my summary</button>' +
       '<a class="qbtn qsend" style="text-decoration:none" href="' + BOOK_URL + '" target="_blank" rel="noopener">Book a $75 visit</a>' +
-      '<a class="qbtn" style="text-decoration:none" href="' + MEMBER_URL + '" target="_blank" rel="noopener">Become a member ($125/mo)</a>' +
+      (PAGE === "sick" ? "" : '<a class="qbtn" style="text-decoration:none" href="' + MEMBER_URL + '" target="_blank" rel="noopener">Become a member ($125/mo)</a>') +
       '<p class="mono" style="width:100%;margin:6px 2px 0;color:var(--mut2);font-size:12px">Copy the summary, then paste it in the reason-for-visit box when you book so your physician sees it.</p>';
     b.querySelector('[data-act="copy"]').addEventListener("click", function (e) { copySummary(e.currentTarget); });
+    // Ad page only: count the stage for the ?src= source (src.js). Never what was typed.
+    if (PAGE === "sick") b.querySelector(".qsend").addEventListener("click", function () { if (window.ispryTrack) window.ispryTrack("checkout_click"); });
     msgsEl.appendChild(b); scroll();
   }
 
@@ -143,7 +148,7 @@
     busy = true; if (sendBtn) sendBtn.disabled = true;
     var body = addMsg("assistant", '<p class="mono" style="color:var(--mut2)">Spry is thinking…</p>');
     var reply = "";
-    fetch("/api/spry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: history }) })
+    fetch("/api/spry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(PAGE ? { messages: history, page: PAGE } : { messages: history }) })
       .then(function (r) {
         var ct = r.headers.get("content-type") || "";
         if (!r.ok || ct.indexOf("application/json") !== -1) {

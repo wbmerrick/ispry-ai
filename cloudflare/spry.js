@@ -8,7 +8,7 @@
 
 import { allowedOrigin, centralDay, json, readJsonLimit } from "./lib.js";
 import { redFlagPatientMessage, screenRedFlags, userIntakeText } from "../api/_lib/red-flags.js";
-import { SPRY_GUEST_PROMPT } from "./spry-prompt.js";
+import { guestPrompt } from "./spry-prompt.js";
 
 export const PREVIEW_MODELS = ["claude-sonnet-5-5", "claude-sonnet-4-6"];
 export const PREVIEW_LIMITS = { maxMessages: 70, maxUserChars: 1500, maxAssistantChars: 6000, maxTokens: 1600 };
@@ -149,7 +149,7 @@ export async function handleSpry(request, env = {}, fetchImpl = fetch) {
           max_tokens: PREVIEW_LIMITS.maxTokens,
           temperature: 0.4,
           stream: true,
-          system: SPRY_GUEST_PROMPT,
+          system: guestPrompt(body.page),
           messages,
         }),
       });
