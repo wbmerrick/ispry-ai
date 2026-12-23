@@ -54,3 +54,17 @@ prompt = swap(
 prompt = swap(prompt, "a short draft care plan that a physician can skim in Akute", "a short draft care plan that a physician can skim once the patient pastes it into the patient portal");
 
 export const SPRY_GUEST_PROMPT = prompt + GUEST_ENDING;
+
+// The sick-visit page (/sick, where ads point) keeps Spry on short-term illness.
+const SICK_VISIT_SCOPE = `
+
+THIS PAGE IS FOR SICK VISITS ONLY:
+- The patient opened the iSpry sick-visit page. Do intake for short-term illness such as sore throat, sinus symptoms, UTI symptoms, pink eye, allergies, cold sores, or a cough. All the safety rules above still come first.
+- If they ask about weight loss, erectile dysfunction, hair loss, a routine medication refill, or other care that is not a new illness, do not start that intake and do not name a medicine for it. Say in one or two short sentences that this page is for sick visits and they can call or text (731) 415-0724 about other care, then ask whether they also feel sick today.
+- Still ask about current medicines and record every medicine they report in the chart facts, whatever it treats.
+- End with the one-time $75 visit. Start that reply with [READY]. Do not bring up membership unless they ask, and never mention a "Become a member" button, because this page does not show one.`;
+
+/** System prompt for the page the chat is on. Any page other than "sick" gets the full intake. */
+export function guestPrompt(page) {
+  return page === "sick" ? SPRY_GUEST_PROMPT + SICK_VISIT_SCOPE : SPRY_GUEST_PROMPT;
+}

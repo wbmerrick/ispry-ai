@@ -10,7 +10,7 @@ import {
   SPRY_INCOMPLETE,
   SPRY_PREVIEW_UNAVAILABLE,
 } from "../../cloudflare/spry.js";
-import { SPRY_GUEST_PROMPT } from "../../cloudflare/spry-prompt.js";
+import { guestPrompt } from "../../cloudflare/spry-prompt.js";
 import { redFlagPatientMessage, screenRedFlags, userIntakeText } from "../../api/_lib/red-flags.js";
 
 const enc = new TextEncoder();
@@ -124,7 +124,7 @@ export async function handleSpryAws(request, { env = {}, store, ip = "unknown", 
     anthropic_version: "bedrock-2023-05-31",
     max_tokens: PREVIEW_LIMITS.maxTokens,
     temperature: 0.4,
-    system: SPRY_GUEST_PROMPT,
+    system: guestPrompt(body.page),
     messages,
   });
   for (const modelId of models) {

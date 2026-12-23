@@ -49,7 +49,7 @@ function transformIndex(html) {
   html = html.replace(/<script src="\/account\.js[^"]*"><\/script>\n?/, "");
   if (!/<script src="\/intake-ui\.js[^"]*"><\/script>/.test(html)) throw new Error("build-free-site: missing intake-ui.js tag");
   html = must(html, '<script src="/home.js?v=20261206b"></script>',
-    '<script src="/spry-preview.js?v=20261213"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
+    '<script src="/spry-preview.js?v=20261222"></script>\n<script src="/waitlist.js?v=20261212b"></script>', "home.js tag");
   if (/supabase|account\.js|home\.js|acctOpenBtn/.test(html)) throw new Error("build-free-site: sign-in code left in index.html");
   return html;
 }
@@ -95,6 +95,18 @@ function redirectsFile(vercel) {
     .join("\n") + "\n";
 }
 
+// /sick: the page ads point to. Sick visits only. Its chat box and styles are
+// taken from the built homepage, so the two chats never drift apart.
+function sickPage(template, index) {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(index)?.[1];
+  const a = index.indexOf('<div class="idle-start" id="idleStart">');
+  const b = index.indexOf("</section>", a);
+  if (!css || a < 0 || b < 0) throw new Error("build-free-site: missing chat box for sick.html");
+  let html = must(template, "/*SITE_CSS*/", () => css, "sick.html style slot");
+  html = must(html, "<!--CHAT-->", () => index.slice(a, b).trim(), "sick.html chat slot");
+  return html;
+}
+
 async function main() {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -106,6 +118,9 @@ async function main() {
   }
   await cp(path.join(root, "cloudflare", "waitlist.js"), path.join(out, "waitlist.js"));
   await cp(path.join(root, "cloudflare", "spry-preview.js"), path.join(out, "spry-preview.js"));
+  const cf = path.join(root, "cloudflare");
+  await writeFile(path.join(out, "sick.html"), sickPage(await readFile(path.join(cf, "sick.html"), "utf8"), await readFile(path.join(out, "index.html"), "utf8")));
+  for (const f of ["sick-hero.jpg", "sick-doctor.jpg"]) await cp(path.join(cf, f), path.join(out, "media", f));
   const sitemap = await readFile(path.join(out, "sitemap.xml"), "utf8");
   await writeFile(path.join(out, "sitemap.xml"), sitemap.replace(/(<loc>https:\/\/ispry\.ai\/[a-z0-9-]+)\.html<\/loc>/g, "$1</loc>"));
   const vercel = JSON.parse(await readFile(path.join(root, "vercel.json"), "utf8"));
