@@ -34,6 +34,8 @@
   var CRISIS = /suicid|kill myself|end my life|self[- ]?harm|want to die|hurt myself|cut myself|homicid|kill (him|her|them|someone|people)/i;
   var NEG = /\b(no|not|denies|deny|without|never|don'?t have|do not have|haven'?t had)\s+(\w+\s+){0,3}$/i;
   function flagged(re, s) {
+    // Phones type a curly apostrophe ("can’t breathe"); the words above use a straight one.
+    s = s.replace(/[\u2018\u2019\u02BC\u2032]/g, "'");
     var r = new RegExp(re.source, "gi"), m;
     while ((m = r.exec(s))) { if (!NEG.test(s.slice(Math.max(0, m.index - 40), m.index))) return true; }
     return false;
@@ -50,6 +52,7 @@
       .replace(/\s*\[(?:OPTIONS|CHECK)\b[^\]]*$/i, "")
       .trim();
   }
+  function bold(html) { return html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); }
   function fmt(t) {
     var lines = esc(strip(t)).split("\n");
     var out = [], list = false;
@@ -60,7 +63,7 @@
       if (l.trim()) out.push("<p>" + l + "</p>");
     });
     if (list) out.push("</ul>");
-    return out.join("").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return bold(out.join(""));
   }
   function scroll() { msgsEl.scrollTop = msgsEl.scrollHeight; }
   function announce(t) { if (srLive) { srLive.textContent = ""; setTimeout(function () { srLive.textContent = strip(t).slice(0, 1200); }, 60); } }
@@ -89,7 +92,7 @@
     var d = document.createElement("div");
     d.className = "emerg"; d.setAttribute("role", "alert"); d.tabIndex = -1;
     d.innerHTML = '<span class="mono" style="color:var(--red2)">Spry | Safety check</span><h2>' +
-      (crisis ? "Please get help now." : "This needs emergency care now.") + "</h2><p>" + esc(strip(text)) + "</p>" +
+      (crisis ? "Please get help now." : "This needs emergency care now.") + "</h2><p>" + bold(esc(strip(text))) + "</p>" +
       (both
         ? '<div class="row"><a class="btn btn-red" href="tel:911">Call 911</a><a class="btn btn-ghost" href="tel:988">Call or text 988</a></div>'
         : crisis
