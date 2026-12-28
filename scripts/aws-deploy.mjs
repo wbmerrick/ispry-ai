@@ -62,13 +62,20 @@ export function viewerRequestCode(redirects) {
   return code;
 }
 
-/** Pick Spry's Bedrock models: newest Claude Sonnet inference profiles first, then Haiku as a last resort. */
+/**
+ * Pick Spry's Bedrock models, in the order to try them. Sonnet 4.6 first: AWS does not
+ * offer the newest Claude models to every account ("not available for this account"),
+ * listing a profile does not mean the account can call it, and a fixed first choice keeps
+ * Spry's clinical behavior from changing by itself when AWS unlocks a newer model.
+ * Then the two newest Sonnets, then the newest Haiku.
+ */
 export function pickModels(profileIds) {
   const ids = [...new Set(profileIds)].filter((id) => /anthropic\.claude/.test(id));
   const us = ids.filter((id) => id.startsWith("us."));
   const pool = us.length ? us : ids;
   const byFamily = (f) => pool.filter((id) => id.includes(`claude-${f}`)).sort().reverse();
-  return [...byFamily("sonnet").slice(0, 2), ...byFamily("haiku").slice(0, 1)];
+  const first = pool.filter((id) => /claude-sonnet-4-6(?!\d)/.test(id)).slice(0, 1);
+  return [...new Set([...first, ...byFamily("sonnet").slice(0, 2), ...byFamily("haiku").slice(0, 1)])];
 }
 
 const aws = (args, opts = {}) => execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts });
@@ -118,6 +125,23 @@ async function smoke(domain) {
   return fails;
 }
 
+/** Spry's own error lines from the Lambda log: model, error name, status, label. Never chat text. */
+export function bedrockLogLines(messages) {
+  const lines = messages.map((m) => (/spry bedrock [^\r\n]*/.exec(String(m)) || [""])[0].trim()).filter(Boolean);
+  return [...new Set(lines)].slice(-10);
+}
+
+function printBedrockErrors(since) {
+  try {
+    const out = JSON.parse(aws(["logs", "filter-log-events", "--log-group-name", "/aws/lambda/ispry-guest-api",
+      "--start-time", String(since), "--filter-pattern", '"spry bedrock"', "--query", "events[].message", "--output", "json"]));
+    const lines = bedrockLogLines(out || []);
+    console.error(lines.length ? `Bedrock said:\n- ${lines.join("\n- ")}` : "No Bedrock errors in the server log.");
+  } catch (e) {
+    console.error(`Could not read the server log: ${e?.name || "Error"}`);
+  }
+}
+
 async function deploy() {
   const account = aws(["sts", "get-caller-identity", "--query", "Account", "--output", "text"]).trim();
   const headers = headerSettings(readFileSync(path.join(DIST, "_headers"), "utf8"));
@@ -160,6 +184,7 @@ async function deploy() {
   aws(["cloudfront", "create-invalidation", "--distribution-id", out.DistributionId, "--paths", "/*"]);
   console.log(`Deployed. Test address: https://${out.DistributionDomain}`);
 
+  const smokeStart = Date.now();
   let fails = [];
   for (let i = 0; i < 6; i += 1) {
     fails = await smoke(out.DistributionDomain).catch((e) => [String(e?.message || e)]);
@@ -168,6 +193,7 @@ async function deploy() {
   }
   if (fails.length) {
     console.error(`Smoke test failed:\n- ${fails.join("\n- ")}`);
+    printBedrockErrors(smokeStart);
     process.exit(1);
   }
   console.log("Smoke test passed: pages, Spry check, one Bedrock reply, origin guard.");

@@ -13,7 +13,7 @@ every piece is HIPAA eligible under the AWS BAA. The full member site
 | Clean URLs, redirects, www → apex | CloudFront Function (`aws/guest/viewer-request.js`) | Cloudflare `_redirects` |
 | Security headers (same CSP) | CloudFront response headers policy | Cloudflare `_headers` |
 | `/api/spry`, waitlist, inquiries, counts | Lambda, response streaming (`aws/guest/handler.js`) | Pages Functions |
-| Spry's model | Bedrock, newest Claude Sonnet US inference profile (Haiku as last resort) | Anthropic API |
+| Spry's model | Bedrock, Claude Sonnet 4.6 US inference profile first, then newer Sonnets, then Haiku | Anthropic API |
 | Daily counts, waitlist, inquiries | DynamoDB `ispry-guest` (no chat text, hashed IPs only) | D1 |
 
 Only CloudFront can call the Lambda: it adds a secret `x-origin-verify` header

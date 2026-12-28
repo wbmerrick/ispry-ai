@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { route, viewerIp, GUEST_ROUTES, requestFromEvent } from "../aws/guest/handler.js";
-import { pickModels, headerSettings, parseRedirects, viewerRequestCode } from "../scripts/aws-deploy.mjs";
+import { bedrockBody, bedrockErrorHint } from "../aws/guest/spry.js";
+import { bedrockLogLines, pickModels, headerSettings, parseRedirects, viewerRequestCode } from "../scripts/aws-deploy.mjs";
 
 const SECRET = "s3cret";
 const ENV = { ORIGIN_VERIFY: SECRET, ISPRY_TABLE: "t", SPRY_BEDROCK_MODELS: "us.anthropic.claude-sonnet-a,us.anthropic.claude-sonnet-b" };
@@ -182,6 +183,15 @@ test("model picker prefers newest US Claude Sonnet profiles, then Haiku", () => 
   ]);
 });
 
+test("model picker tries Sonnet 4.6 before newer models an account may not have", () => {
+  assert.deepEqual(pickModels(["us.anthropic.claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-sonnet-4-6", "us.anthropic.claude-haiku-5-5", "global.anthropic.claude-sonnet-4-6"]), [
+    "us.anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-haiku-5-5",
+  ]);
+  const b = JSON.parse(bedrockBody("us.anthropic.claude-sonnet-4-6", { system: "s", messages: [] }));
+  assert.equal(b.temperature, 0.4);
+  assert.ok(!("output_config" in b));
+});
+
 test("AWS template keeps the security basics", () => {
   const t = readFileSync(new URL("../aws/template.yaml", import.meta.url), "utf8");
   assert.match(t, /x-origin-verify/);
@@ -189,4 +199,46 @@ test("AWS template keeps the security basics", () => {
   assert.match(t, /aws:SecureTransport/);
   assert.match(t, /RetentionInDays: 30/);
   assert.doesNotMatch(t, /anthropic\.com/, "no direct Anthropic API calls on AWS");
+});
+
+test("Bedrock request leaves out settings Claude 5.x rejects", () => {
+  for (const id of ["us.anthropic.claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-haiku-5-5"]) {
+    const b = JSON.parse(bedrockBody(id, { system: "s", messages: [] }));
+    for (const k of ["temperature", "top_p", "top_k", "thinking"]) assert.ok(!(k in b), `${id} must not send ${k}`);
+    assert.deepEqual(b.output_config, { effort: "low" });
+    assert.ok(b.max_tokens >= 4000, "room for thinking plus the reply");
+  }
+  assert.ok(!("output_config" in JSON.parse(bedrockBody("us.anthropic.claude-sonnet-4-5-20250929-v1:0", { system: "s", messages: [] }))));
+  assert.ok(!("output_config" in JSON.parse(bedrockBody("us.anthropic.claude-sonnet-4-20250514-v1:0", { system: "s", messages: [] }))));
+});
+
+test("Spry flags a reply cut off by length or declined", async () => {
+  for (const stop_reason of ["max_tokens", "refusal"]) {
+    const invoke = async () => events([
+      { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "hidden" } },
+      { type: "content_block_delta", delta: { type: "text_delta", text: "Part" } },
+      { type: "message_delta", delta: { stop_reason } },
+      { type: "message_stop" },
+    ]);
+    const r = await route(req({ body: { messages: [{ role: "user", content: "rash on my arm" }] } }), { env: ENV, store: fakeStore(), invoke });
+    assert.equal(await r.text(), "Part\n[SPRY_INCOMPLETE]");
+  }
+});
+
+test("Bedrock errors are logged as a fixed label, never the message", async () => {
+  const lines = [];
+  const orig = console.error;
+  console.error = (s) => lines.push(s);
+  try {
+    const invoke = async () => { throw Object.assign(new Error("temperature not allowed: rash on my arm"), { name: "ValidationException", $metadata: { httpStatusCode: 400 } }); };
+    const r = await route(req({ body: { messages: [{ role: "user", content: "rash on my arm" }] } }), { env: ENV, store: fakeStore(), invoke });
+    assert.equal(r.status, 502);
+  } finally { console.error = orig; }
+  assert.match(lines[0], /ValidationException status=400 hint=request-setting-rejected$/);
+  assert.ok(!lines.join().includes("rash"));
+  assert.equal(bedrockErrorHint(new Error("Model use case details have not been submitted")), "use-case-form-missing");
+  assert.equal(bedrockErrorHint(new Error("not authorized to perform: aws-marketplace:Subscribe")), "marketplace-subscription-missing");
+  assert.equal(bedrockErrorHint(new Error("anthropic.claude-sonnet-5-6 is not available for this account.")), "model-not-offered-to-this-account");
+  assert.equal(bedrockErrorHint(new Error("anything else")), "other");
+  assert.deepEqual(bedrockLogLines(["2026 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "2027 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "START"]), ["spry bedrock unavailable: m X status=400 hint=other"]);
 });
