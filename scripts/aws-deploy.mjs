@@ -118,6 +118,23 @@ async function smoke(domain) {
   return fails;
 }
 
+/** Spry's own error lines from the Lambda log: model, error name, status, label. Never chat text. */
+export function bedrockLogLines(messages) {
+  const lines = messages.map((m) => (/spry bedrock [^\r\n]*/.exec(String(m)) || [""])[0].trim()).filter(Boolean);
+  return [...new Set(lines)].slice(-10);
+}
+
+function printBedrockErrors(since) {
+  try {
+    const out = JSON.parse(aws(["logs", "filter-log-events", "--log-group-name", "/aws/lambda/ispry-guest-api",
+      "--start-time", String(since), "--filter-pattern", '"spry bedrock"', "--query", "events[].message", "--output", "json"]));
+    const lines = bedrockLogLines(out || []);
+    console.error(lines.length ? `Bedrock said:\n- ${lines.join("\n- ")}` : "No Bedrock errors in the server log.");
+  } catch (e) {
+    console.error(`Could not read the server log: ${e?.name || "Error"}`);
+  }
+}
+
 async function deploy() {
   const account = aws(["sts", "get-caller-identity", "--query", "Account", "--output", "text"]).trim();
   const headers = headerSettings(readFileSync(path.join(DIST, "_headers"), "utf8"));
@@ -160,6 +177,7 @@ async function deploy() {
   aws(["cloudfront", "create-invalidation", "--distribution-id", out.DistributionId, "--paths", "/*"]);
   console.log(`Deployed. Test address: https://${out.DistributionDomain}`);
 
+  const smokeStart = Date.now();
   let fails = [];
   for (let i = 0; i < 6; i += 1) {
     fails = await smoke(out.DistributionDomain).catch((e) => [String(e?.message || e)]);
@@ -168,6 +186,7 @@ async function deploy() {
   }
   if (fails.length) {
     console.error(`Smoke test failed:\n- ${fails.join("\n- ")}`);
+    printBedrockErrors(smokeStart);
     process.exit(1);
   }
   console.log("Smoke test passed: pages, Spry check, one Bedrock reply, origin guard.");
