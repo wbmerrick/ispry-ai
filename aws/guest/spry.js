@@ -52,6 +52,9 @@ export function bedrockBody(modelId, { system, messages }) {
 export function bedrockErrorHint(e) {
   const m = String(e?.message || "");
   if (/not available for this account/i.test(m)) return "model-not-offered-to-this-account";
+  if (/operation not allowed/i.test(m)) return "account-not-enabled-for-bedrock";
+  if (/model identifier is invalid/i.test(m)) return "invalid-model-id";
+  if (/malformed input/i.test(m)) return "malformed-request";
   if (/use case/i.test(m)) return "use-case-form-missing";
   if (/aws-marketplace|marketplace/i.test(m)) return "marketplace-subscription-missing";
   if (/INVALID_PAYMENT_INSTRUMENT|payment instrument/i.test(m)) return "payment-method";
