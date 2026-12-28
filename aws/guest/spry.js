@@ -34,13 +34,14 @@ export function bedrockModels(env = {}) {
 export const BEDROCK_MAX_TOKENS = 6000;
 
 /**
- * Request body for one model. No temperature/top_p/top_k: Claude 5.x answers any
- * of them with a 400. Low effort keeps the pause before Spry's first word short;
- * models before 5 do not all take effort, so it is sent to 5.x and later only.
+ * Request body for one model. No temperature/top_p/top_k for 5.x: Claude 5.x answers any
+ * of them with a 400, so it gets low effort instead (a short pause before Spry's first
+ * word). Claude 4.x keeps the temperature the live chat uses.
  */
 export function bedrockBody(modelId, { system, messages }) {
   const body = { anthropic_version: "bedrock-2023-05-31", max_tokens: BEDROCK_MAX_TOKENS, system, messages };
   if (/claude-(?:sonnet|haiku|opus)-(?:[5-9]|\d{2})(?!\d)/.test(modelId)) body.output_config = { effort: "low" };
+  else body.temperature = 0.4;
   return JSON.stringify(body);
 }
 
@@ -50,6 +51,7 @@ export function bedrockBody(modelId, { system, messages }) {
  */
 export function bedrockErrorHint(e) {
   const m = String(e?.message || "");
+  if (/not available for this account/i.test(m)) return "model-not-offered-to-this-account";
   if (/use case/i.test(m)) return "use-case-form-missing";
   if (/aws-marketplace|marketplace/i.test(m)) return "marketplace-subscription-missing";
   if (/INVALID_PAYMENT_INSTRUMENT|payment instrument/i.test(m)) return "payment-method";

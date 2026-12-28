@@ -183,6 +183,15 @@ test("model picker prefers newest US Claude Sonnet profiles, then Haiku", () => 
   ]);
 });
 
+test("model picker tries Sonnet 4.6 before newer models an account may not have", () => {
+  assert.deepEqual(pickModels(["us.anthropic.claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-sonnet-4-6", "us.anthropic.claude-haiku-5-5", "global.anthropic.claude-sonnet-4-6"]), [
+    "us.anthropic.claude-sonnet-4-6", "us.anthropic.claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-5", "us.anthropic.claude-haiku-5-5",
+  ]);
+  const b = JSON.parse(bedrockBody("us.anthropic.claude-sonnet-4-6", { system: "s", messages: [] }));
+  assert.equal(b.temperature, 0.4);
+  assert.ok(!("output_config" in b));
+});
+
 test("AWS template keeps the security basics", () => {
   const t = readFileSync(new URL("../aws/template.yaml", import.meta.url), "utf8");
   assert.match(t, /x-origin-verify/);
@@ -229,6 +238,7 @@ test("Bedrock errors are logged as a fixed label, never the message", async () =
   assert.ok(!lines.join().includes("rash"));
   assert.equal(bedrockErrorHint(new Error("Model use case details have not been submitted")), "use-case-form-missing");
   assert.equal(bedrockErrorHint(new Error("not authorized to perform: aws-marketplace:Subscribe")), "marketplace-subscription-missing");
+  assert.equal(bedrockErrorHint(new Error("anthropic.claude-sonnet-5-6 is not available for this account.")), "model-not-offered-to-this-account");
   assert.equal(bedrockErrorHint(new Error("anything else")), "other");
   assert.deepEqual(bedrockLogLines(["2026 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "2027 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "START"]), ["spry bedrock unavailable: m X status=400 hint=other"]);
 });

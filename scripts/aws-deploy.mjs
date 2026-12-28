@@ -62,13 +62,20 @@ export function viewerRequestCode(redirects) {
   return code;
 }
 
-/** Pick Spry's Bedrock models: newest Claude Sonnet inference profiles first, then Haiku as a last resort. */
+/**
+ * Pick Spry's Bedrock models, in the order to try them. Sonnet 4.6 first: AWS does not
+ * offer the newest Claude models to every account ("not available for this account"),
+ * listing a profile does not mean the account can call it, and a fixed first choice keeps
+ * Spry's clinical behavior from changing by itself when AWS unlocks a newer model.
+ * Then the two newest Sonnets, then the newest Haiku.
+ */
 export function pickModels(profileIds) {
   const ids = [...new Set(profileIds)].filter((id) => /anthropic\.claude/.test(id));
   const us = ids.filter((id) => id.startsWith("us."));
   const pool = us.length ? us : ids;
   const byFamily = (f) => pool.filter((id) => id.includes(`claude-${f}`)).sort().reverse();
-  return [...byFamily("sonnet").slice(0, 2), ...byFamily("haiku").slice(0, 1)];
+  const first = pool.filter((id) => /claude-sonnet-4-6(?!\d)/.test(id)).slice(0, 1);
+  return [...new Set([...first, ...byFamily("sonnet").slice(0, 2), ...byFamily("haiku").slice(0, 1)])];
 }
 
 const aws = (args, opts = {}) => execFileSync("aws", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts });
