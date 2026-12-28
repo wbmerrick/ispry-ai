@@ -239,6 +239,9 @@ test("Bedrock errors are logged as a fixed label, never the message", async () =
   assert.equal(bedrockErrorHint(new Error("Model use case details have not been submitted")), "use-case-form-missing");
   assert.equal(bedrockErrorHint(new Error("not authorized to perform: aws-marketplace:Subscribe")), "marketplace-subscription-missing");
   assert.equal(bedrockErrorHint(new Error("anthropic.claude-sonnet-5-6 is not available for this account.")), "model-not-offered-to-this-account");
+  assert.equal(bedrockErrorHint(new Error("Operation not allowed")), "account-not-enabled-for-bedrock");
+  assert.equal(bedrockErrorHint(new Error("The provided model identifier is invalid.")), "invalid-model-id");
+  assert.equal(bedrockErrorHint(new Error("Malformed input request: #/x, please reformat your input")), "malformed-request");
   assert.equal(bedrockErrorHint(new Error("anything else")), "other");
   assert.deepEqual(bedrockLogLines(["2026 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "2027 id ERROR spry bedrock unavailable: m X status=400 hint=other\n", "START"]), ["spry bedrock unavailable: m X status=400 hint=other"]);
 });
