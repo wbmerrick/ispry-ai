@@ -56,6 +56,8 @@ test("health reports config presence and never a secret or an email", () => {
     assert.equal(body.akute_webhook_secret, true);
     assert.equal(body.practice_tax_id, true);
     assert.equal(body.practice_npi, true);
+    assert.ok(Array.isArray(body.unconfigured));
+    assert.equal(body.unconfigured.includes("STRIPE_SECRET_KEY"), false);
     const raw = JSON.stringify(body);
     for (const secret of [
       "whsec_supersecretvalue",
